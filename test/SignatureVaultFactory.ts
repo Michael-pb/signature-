@@ -1,10 +1,41 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { network } from "hardhat";
-import { decodeEventLog, getAddress, getContractAddress } from "viem";
+import { decodeEventLog, getAddress, getContractAddress, toFunctionSelector } from "viem";
 
 const ZERO = "0x0000000000000000000000000000000000000000" as const;
 const ONE = 10n ** 18n;
+const INVALID_BENEFICIARY = toFunctionSelector("InvalidBeneficiary()");
+
+function errorText(error: unknown): string {
+  const seen = new Set<unknown>();
+  const parts: string[] = [];
+  const pending: unknown[] = [error];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (
+      typeof current === "string" ||
+      typeof current === "number" ||
+      typeof current === "bigint"
+    ) {
+      parts.push(String(current));
+      continue;
+    }
+    if (typeof current !== "object" || current === null || seen.has(current)) {
+      continue;
+    }
+    seen.add(current);
+    const record = current as Record<string, unknown>;
+    for (const key of ["message", "details", "data", "signature", "shortMessage"]) {
+      const value = record[key];
+      if (typeof value === "string") parts.push(value);
+    }
+    if ("cause" in record) pending.push(record.cause);
+    if (typeof record.data === "object") pending.push(record.data);
+    if ("raw" in record) pending.push(record.raw);
+  }
+  return parts.join("\n");
+}
 
 describe("SignatureVaultFactory", async function () {
   const { viem, networkHelpers } = await network.create();
@@ -314,5 +345,86 @@ describe("SignatureVaultFactory", async function () {
     assert.equal(await vault.read.createdAt(), await vault.read.lastCheckIn());
     const listed = await factory.read.getVaults([owner.account!.address]);
     assert.equal(listed.length, 2);
+  });
+
+  it("mines a reverted creation and keeps the factory index and forced balance", async function () {
+    const { factory, owner, beneficiary } =
+      await networkHelpers.loadFixture(deployFactory);
+    const forced = 4n * ONE;
+    await viem.deployContract("ForceFeeder", [factory.address], {
+      value: forced,
+    });
+    await factory.write.createVault([beneficiary.account!.address, 600n, 300n], {
+      account: owner.account,
+    });
+
+    const ownerAddress = owner.account!.address;
+    const beforeVaults = await factory.read.getVaults([ownerAddress]);
+    assert.equal(beforeVaults.length, 1);
+    const predicted = await nextCloneAddress(factory.address);
+    const factoryNonce = await publicClient.getTransactionCount({
+      address: factory.address,
+    });
+
+    const beforeBlock = await publicClient.getBlockNumber();
+    let submitted: `0x${string}` | undefined;
+    let caught: unknown;
+    try {
+      submitted = await factory.write.createVault([ZERO, 600n, 300n], {
+        account: owner.account,
+        value: ONE,
+        gas: 2_000_000n,
+      });
+    } catch (error) {
+      caught = error;
+    }
+
+    let hash = submitted;
+    if (hash === undefined) {
+      const latest = await publicClient.getBlockNumber();
+      assert.ok(latest > beforeBlock, "no block was mined for the invalid creation");
+      for (let number = latest; number > beforeBlock; number -= 1n) {
+        const block = await publicClient.getBlock({
+          blockNumber: number,
+          includeTransactions: true,
+        });
+        const mined = block.transactions.find(
+          (tx) =>
+            typeof tx !== "string" &&
+            tx.from.toLowerCase() === ownerAddress.toLowerCase() &&
+            tx.to?.toLowerCase() === factory.address.toLowerCase(),
+        );
+        if (mined !== undefined && typeof mined !== "string") {
+          hash = mined.hash;
+          break;
+        }
+      }
+    }
+
+    assert.ok(hash, "the invalid creation was not submitted");
+    assert.ok(caught !== undefined);
+    const text = errorText(caught);
+    assert.ok(
+      text.includes("InvalidBeneficiary") || text.includes(INVALID_BENEFICIARY.slice(2)),
+    );
+
+    const receipt = await publicClient.getTransactionReceipt({ hash });
+    assert.equal(receipt.status, "reverted");
+    assert.equal(receipt.transactionHash, hash);
+    same(receipt.from, ownerAddress);
+    assert.equal(receipt.to?.toLowerCase(), factory.address.toLowerCase());
+    assert.ok(receipt.gasUsed > 0n);
+    assert.ok(receipt.gasUsed < 2_000_000n);
+
+    assert.deepEqual(await factory.read.getVaults([ownerAddress]), beforeVaults);
+    assert.equal(await publicClient.getBytecode({ address: predicted }), undefined);
+    assert.equal(
+      await publicClient.getTransactionCount({ address: factory.address }),
+      factoryNonce,
+    );
+    assert.equal(
+      await publicClient.getBalance({ address: factory.address }),
+      forced,
+    );
   });
 });
