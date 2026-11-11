@@ -309,6 +309,10 @@ describe("TapeOut NAND evaluator", function () {
       evalNand([{ a: 2, b: 3 }], Uint8Array.of(0b01), 2, 1)[0],
       0x01,
     );
+    assert.equal(
+      evalNand([{ a: 2, b: 3 }], Uint8Array.of(0b11, 0xff), 2, 1)[0],
+      0x00,
+    );
     const notNotBit8 = [
       { a: 10, b: 10 },
       { a: 11, b: 11 },
@@ -330,9 +334,49 @@ describe("TapeOut NAND evaluator", function () {
     assert.equal(evalNand(invertedInputs, Uint8Array.of(0b11), 2, 2)[0], 0x00);
     assert.equal(evalNand(invertedInputs, Uint8Array.of(0b10), 2, 2)[0], 0x01);
     assert.equal(
-      evalNand([{ a: 2, b: 2 }], new Uint8Array(), 8, 1)[0],
+      evalNand([{ a: 2, b: 2 }], Uint8Array.of(0x00), 8, 1)[0],
       0x01,
-      "a short input reads missing bits as 0",
+    );
+  });
+
+  it("rejects a short input instead of treating the missing bytes as zero", function () {
+    assert.throws(
+      () => evalNand([{ a: 2, b: 2 }], new Uint8Array(), 8, 1),
+      /at least 1/,
+    );
+    assert.throws(
+      () => evalNand([{ a: 10, b: 10 }], Uint8Array.of(0x00), 9, 1),
+      /at least 2/,
+    );
+    assert.throws(
+      () => evalNand(NET.records, new Uint8Array(15), 128, 2),
+      /exactly 16/,
+    );
+    assert.throws(
+      () => evalNand(NET.records, new Uint8Array(17), 128, 2),
+      /exactly 16/,
+    );
+    assert.throws(
+      () => evalNand(NET.records, new Uint8Array(), 128, 2),
+      /exactly 16/,
+    );
+  });
+
+  it("rejects invalid pin counts and malformed signal indices", function () {
+    const one = Uint8Array.of(0x00);
+    const none = new Uint8Array();
+    assert.throws(() => evalNand([{ a: 0, b: 0 }], none, -1, 1), /nIn/);
+    assert.throws(() => evalNand([{ a: 0, b: 0 }], one, 1.5, 1), /nIn/);
+    assert.throws(() => evalNand([{ a: 0, b: 0 }], none, 0, 0), /nOut/);
+    assert.throws(() => evalNand([{ a: 0, b: 0 }], none, 0, -1), /nOut/);
+    assert.throws(() => evalNand([{ a: 0, b: 0 }], none, 0, 1.5), /nOut/);
+    assert.throws(() => evalNand([], none, 0, 1), /too few signals/);
+    assert.throws(() => evalNand([{ a: -1, b: 0 }], one, 1, 1), /signal/);
+    assert.throws(() => evalNand([{ a: 1.5, b: 0 }], one, 1, 1), /signal/);
+    assert.throws(() => evalNand([{ a: 99, b: 0 }], one, 1, 1), /signal/);
+    assert.throws(
+      () => evalNand([{ a: Number.NaN, b: 0 }], one, 1, 1),
+      /signal/,
     );
   });
 });
@@ -355,6 +399,44 @@ describe("TapeOut status netlist", function () {
       other: 0,
     });
     assert.deepEqual(decodeNetlist(NET.bytes), NET.records);
+  });
+
+  it("every generated NAND reads only a signal that already exists", function () {
+    let produced = 2 + NET.nIn;
+    assert.equal(NET.records.length, 2257);
+    for (const gate of NET.records) {
+      assert.equal(Number.isInteger(gate.a), true);
+      assert.equal(Number.isInteger(gate.b), true);
+      assert.ok(gate.a >= 0 && gate.a < produced);
+      assert.ok(gate.b >= 0 && gate.b < produced);
+      produced += 1;
+    }
+    assert.equal(produced, 2 + NET.nIn + NET.records.length);
+  });
+
+  it("the last two gates are output bit 0 and then output bit 1", function () {
+    const bit0Signal = 2 + NET.nIn + NET.records.length - 2;
+    const bit1Signal = bit0Signal + 1;
+    assert.equal(bit1Signal, 2 + NET.nIn + NET.records.length - 1);
+    const bit0Gate = NET.records[NET.records.length - 2]!;
+    const bit1Gate = NET.records[NET.records.length - 1]!;
+    assert.ok(bit0Gate.a < bit0Signal && bit0Gate.b < bit0Signal);
+    assert.ok(bit1Gate.a < bit1Signal && bit1Gate.b < bit1Signal);
+
+    const active = circuitByte(1_000_000n, 600n, 300n, 1_000_000n);
+    const grace = circuitByte(1_000_000n, 600n, 300n, 1_000_601n);
+    const claimable = circuitByte(1n, 600n, 300n, 1_000_000n);
+    const invalid = circuitByte(1_000_000n, 599n, 300n, 1_000_000n);
+    assert.equal(active, 0x01);
+    assert.equal(grace, 0x02);
+    assert.equal(claimable, 0x03);
+    assert.equal(invalid, 0x00);
+    assert.equal(active & 1, 1);
+    assert.equal((active >> 1) & 1, 0);
+    assert.equal(grace & 1, 0);
+    assert.equal((grace >> 1) & 1, 1);
+    assert.equal(claimable & 1, 1);
+    assert.equal((claimable >> 1) & 1, 1);
   });
 
   it("section 4 packing witness bytes evaluate to Claimable 0x03", function () {
