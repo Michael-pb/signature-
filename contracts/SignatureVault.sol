@@ -74,8 +74,12 @@ contract SignatureVault is Initializable, ReentrancyGuard {
         uint256 inactivityPeriod_,
         uint256 gracePeriod_
     ) external initializer {
-        if (owner_ == address(0)) revert InvalidOwner();
-        if (beneficiary_ == address(0) || beneficiary_ == owner_) {
+        if (owner_ == address(0) || owner_ == address(this)) revert InvalidOwner();
+        if (
+            beneficiary_ == address(0) ||
+            beneficiary_ == owner_ ||
+            beneficiary_ == address(this)
+        ) {
             revert InvalidBeneficiary();
         }
         if (

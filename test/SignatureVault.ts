@@ -177,6 +177,37 @@ describe("SignatureVault", async function () {
     assert.equal(await uninitialized.read.gracePeriod(), 315_360_000n);
   });
 
+  it("rejects a clone that names itself as owner or beneficiary", async function () {
+    const { uninitialized, owner, beneficiary, factory } = await freshClone();
+    const ownerAddress = owner.account!.address;
+    const beneficiaryAddress = beneficiary.account!.address;
+
+    await viem.assertions.revertWithCustomError(
+      uninitialized.write.initialize(
+        [uninitialized.address, beneficiaryAddress, 600n, 300n],
+        { account: factory.account },
+      ),
+      uninitialized,
+      "InvalidOwner",
+    );
+    await viem.assertions.revertWithCustomError(
+      uninitialized.write.initialize(
+        [ownerAddress, uninitialized.address, 600n, 300n],
+        { account: factory.account },
+      ),
+      uninitialized,
+      "InvalidBeneficiary",
+    );
+
+    await uninitialized.write.initialize(
+      [ownerAddress, beneficiaryAddress, 600n, 300n],
+      { account: factory.account },
+    );
+    same(await uninitialized.read.owner(), ownerAddress);
+    same(await uninitialized.read.beneficiary(), beneficiaryAddress);
+    assert.equal(await statusOf(uninitialized), Status.Active);
+  });
+
   it("reports Active, Grace, and Claimable on the exact timestamp boundaries", async function () {
     const { vault } = await networkHelpers.loadFixture(deploySignatureVault);
     const lastCheckIn = await vault.read.lastCheckIn();
