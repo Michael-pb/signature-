@@ -1,0 +1,136 @@
+:root {
+  color-scheme: dark;
+  --ink: #14120f;
+  --paper: #f3ecdf;
+  --muted: #8a8175;
+  --line: #3a342c;
+  --amber: #e0a15a;
+  --danger: #ffb4a8;
+  --panel: #1c1915;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+}
+
+body {
+  min-height: 100vh;
+}
+
+main {
+  width: min(40rem, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 2.5rem 0 4rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.75rem;
+  color: var(--amber);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-size: 2.6rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.2rem;
+}
+
+.lede {
+  font-size: 1.12rem;
+  line-height: 1.5;
+}
+
+.notice {
+  display: grid;
+  gap: 0.45rem;
+  margin: 1.5rem 0;
+  padding: 1rem 1rem 1.05rem;
+  border: 1px solid var(--amber);
+  background: #2a2116;
+  line-height: 1.45;
+}
+
+.notice strong {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.95rem;
+  letter-spacing: 0.01em;
+}
+
+.panel {
+  margin-top: 1rem;
+  padding: 1rem 1rem 1.1rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+dl {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+}
+
+dt {
+  color: var(--muted);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+dd {
+  margin: 0.15rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--amber);
+}
+
+button {
+  min-height: 44px;
+  margin-top: 0.4rem;
+  padding: 0.65rem 1rem;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 0.95rem/1 ui-sans-serif, system-ui, sans-serif;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.mono,
+.meta {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.86rem;
+}
+
+.meta,
+.error {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--danger);
+}
