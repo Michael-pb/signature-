@@ -1,12 +1,23 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
+import { Footer } from "./components/footer";
+import { Header } from "./components/header";
 import { Providers } from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SIGNATURE",
+  title: "SIGNATURE — Inactivity Contingency Vault",
   description:
-    "Inactivity-based contingency vault. A missed check-in is not proof of death.",
+    "Inactivity-based contingency vault on X Layer Testnet. A missed check-in is not proof of death.",
+  icons: {
+    icon: "/favicon.ico",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#0B0F12",
 };
 
 export default function RootLayout({
@@ -17,7 +28,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          <Header />
+          {children}
+          <Footer />
+        </Providers>
       </body>
     </html>
   );

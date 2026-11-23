@@ -1,136 +1,2120 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   SIGNATURE — Brand Design System
+   Charcoal Black (#0B0F12) · Mint Green (#CFF7D4) · Off White (#EBECEF) · Slate Gray (#6B7280)
+   Guided by: tasteskill 2.5 (anti-slop) & ui-ux-pro-max design intelligence
+   ═══════════════════════════════════════════════════════════════════════ */
+
 :root {
   color-scheme: dark;
-  --ink: #14120f;
-  --paper: #f3ecdf;
-  --muted: #8a8175;
-  --line: #3a342c;
-  --amber: #e0a15a;
-  --danger: #ffb4a8;
-  --panel: #1c1915;
+
+  /* ── Core Brand Palette ────────────────────────────────────────────── */
+  --sig-bg:              #0B0F12; /* Charcoal Black canvas */
+  --sig-surface:         #12171D; /* Base card surface */
+  --sig-surface-raised:  #182028; /* Elevated / Interactive surface */
+  --sig-surface-hover:   #222B35; /* Hover state surface */
+  --sig-surface-popover: #1E2732; /* Modals and dropdowns */
+
+  /* Borders */
+  --sig-border:          #242D38; /* Standard crisp structural border */
+  --sig-border-subtle:   #192027; /* Subtle dividers */
+  --sig-border-active:   rgba(207, 247, 212, 0.4);
+
+  /* Brand Accent: Mint Green */
+  --sig-mint:            #CFF7D4; /* Primary brand accent */
+  --sig-mint-hover:      #B7F3BF; /* Hover accent */
+  --sig-mint-muted:      rgba(207, 247, 212, 0.10);
+  --sig-mint-glow:       rgba(207, 247, 212, 0.18);
+  --sig-mint-text:       #0B0F12; /* Dark text on mint elements */
+
+  /* Text & Typography */
+  --sig-text:            #EBECEF; /* Off White primary text */
+  --sig-text-muted:      #9CA3AF; /* Secondary text */
+  --sig-text-slate:      #6B7280; /* Slate Gray captions & tertiary text */
+
+  /* On-Chain Status Indicators */
+  --sig-active:          #34D399; /* Emerald 400 */
+  --sig-active-bg:       rgba(52, 211, 153, 0.10);
+  --sig-grace:           #FBBF24; /* Amber 400 */
+  --sig-grace-bg:        rgba(251, 191, 36, 0.10);
+  --sig-claimable:       #F87171; /* Coral Red 400 */
+  --sig-claimable-bg:    rgba(248, 113, 113, 0.10);
+
+  /* Typography Stacks */
+  --sig-font-sans:       "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --sig-font-mono:       "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Radii */
+  --sig-radius-sm:       6px;
+  --sig-radius:          10px;
+  --sig-radius-lg:       14px;
+  --sig-radius-xl:       20px;
+
+  /* Motion & Transitions */
+  --sig-transition-fast: 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  --sig-transition:      200ms cubic-bezier(0.16, 1, 0.3, 1);
+  --sig-transition-slow: 350ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-* {
+/* ── Reset & Document Base ──────────────────────────────────────────── */
+*,
+*::before,
+*::after {
   box-sizing: border-box;
-}
-
-html,
-body {
   margin: 0;
   padding: 0;
-  background: var(--ink);
-  color: var(--paper);
-  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+  scroll-padding-top: 84px;
+  background-color: var(--sig-bg);
 }
 
 body {
   min-height: 100vh;
+  background-color: var(--sig-bg);
+  color: var(--sig-text);
+  font-family: var(--sig-font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  background-image: 
+    radial-gradient(circle at 50% 0%, rgba(207, 247, 212, 0.03) 0%, transparent 45%),
+    linear-gradient(to right, rgba(36, 45, 56, 0.15) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(36, 45, 56, 0.15) 1px, transparent 1px);
+  background-size: 100% 100%, 64px 64px, 64px 64px;
 }
 
-main {
-  width: min(40rem, calc(100% - 2rem));
-  margin: 0 auto;
-  padding: 2.5rem 0 4rem;
-}
-
-.eyebrow {
-  margin: 0 0 0.75rem;
-  color: var(--amber);
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-h1 {
-  margin: 0;
-  font-size: 2.6rem;
+/* ── Typography ─────────────────────────────────────────────────────── */
+h1, h2, h3, h4 {
   font-weight: 600;
-  letter-spacing: -0.03em;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  color: var(--sig-text);
 }
 
-h2 {
-  margin: 0 0 0.6rem;
-  font-size: 1.2rem;
+h1 { font-size: 2.5rem; }
+h2 { font-size: 1.625rem; }
+h3 { font-size: 1.125rem; }
+h4 { font-size: 0.9375rem; }
+
+@media (min-width: 768px) {
+  h1 { font-size: 3.25rem; }
+  h2 { font-size: 1.875rem; }
 }
 
-.lede {
-  font-size: 1.12rem;
-  line-height: 1.5;
+p {
+  color: var(--sig-text-muted);
+  line-height: 1.65;
 }
 
-.notice {
-  display: grid;
-  gap: 0.45rem;
-  margin: 1.5rem 0;
-  padding: 1rem 1rem 1.05rem;
-  border: 1px solid var(--amber);
-  background: #2a2116;
-  line-height: 1.45;
+a {
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--sig-transition-fast);
 }
 
-.notice strong {
-  font-family: ui-sans-serif, system-ui, sans-serif;
-  font-size: 0.95rem;
-  letter-spacing: 0.01em;
+.sig-highlight-mint {
+  color: var(--sig-mint);
+  position: relative;
 }
 
-.panel {
-  margin-top: 1rem;
-  padding: 1rem 1rem 1.1rem;
-  border: 1px solid var(--line);
-  background: var(--panel);
+.sig-mono {
+  font-family: var(--sig-font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: -0.01em;
 }
 
-dl {
-  display: grid;
+/* ── Layout Container ───────────────────────────────────────────────── */
+.sig-container {
+  width: 100%;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+@media (max-width: 380px) {
+  .sig-container {
+    padding: 0 0.85rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .sig-container {
+    padding: 0 2rem;
+  }
+}
+
+/* ── Header ─────────────────────────────────────────────────────────── */
+.sig-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(11, 15, 18, 0.88);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--sig-border-subtle);
+}
+
+.sig-header-inner {
+  position: relative;
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  height: 68px;
+}
+
+.sig-header-left {
+  display: flex;
+  align-items: center;
+  gap: 2.25rem;
+}
+
+.sig-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  user-select: none;
+}
+
+.sig-wordmark-icon {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--sig-radius-sm);
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border);
+}
+
+.sig-wordmark-text {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sig-text);
+}
+
+.sig-desktop-nav {
+  display: none;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+@media (min-width: 900px) {
+  .sig-desktop-nav {
+    display: flex;
+  }
+}
+
+.sig-nav-link {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--sig-text-slate);
+  transition: color var(--sig-transition-fast), transform var(--sig-transition-fast);
+}
+
+.sig-nav-link:hover {
+  color: var(--sig-mint);
+}
+
+.sig-nav-link:focus-visible {
+  outline: 2px solid var(--sig-mint);
+  outline-offset: 4px;
+  border-radius: var(--sig-radius-sm);
+}
+
+.sig-header-right {
+  display: flex;
+  align-items: center;
   gap: 0.75rem;
-  margin: 1rem 0 0;
 }
 
-dt {
-  color: var(--muted);
-  font-family: ui-sans-serif, system-ui, sans-serif;
+/* ── Network Badges ─────────────────────────────────────────────────── */
+.sig-network-badge {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 4px;
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border);
+  font-family: var(--sig-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--sig-text-muted);
+  white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .sig-network-badge {
+    display: inline-flex;
+  }
+}
+
+.sig-network-badge .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dot-active {
+  background: var(--sig-active);
+  box-shadow: 0 0 6px var(--sig-active);
+}
+
+.dot-wrong {
+  background: var(--sig-claimable);
+  box-shadow: 0 0 6px var(--sig-claimable);
+}
+
+.dot-target {
+  background: var(--sig-text-slate);
+}
+
+.dot-mint {
+  background: var(--sig-mint);
+  box-shadow: 0 0 6px var(--sig-mint);
+}
+
+.sig-network-badge-wrong {
+  background: rgba(248, 113, 113, 0.08);
+  border-color: rgba(248, 113, 113, 0.3);
+  color: var(--sig-claimable);
+}
+
+.sig-wallet-address {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: var(--sig-radius-sm);
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border);
+  font-family: var(--sig-font-mono);
+  font-size: 0.8125rem;
+  color: var(--sig-text);
+}
+
+.sig-desktop-wallet-wrap {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (min-width: 900px) {
+  .sig-desktop-wallet-wrap {
+    display: flex;
+  }
+  .sig-desktop-wallet-btn {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 899px) {
+  .sig-btn.sig-desktop-wallet-btn,
+  .sig-desktop-wallet-btn {
+    display: none !important;
+  }
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────── */
+.sig-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.65rem 1.35rem;
+  border: none;
+  border-radius: var(--sig-radius);
+  font-family: var(--sig-font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--sig-transition-fast);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.sig-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.sig-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sig-btn-primary {
+  background: var(--sig-mint);
+  color: var(--sig-mint-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.sig-btn-primary:hover:not(:disabled) {
+  background: var(--sig-mint-hover);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.sig-btn-secondary {
+  background: var(--sig-surface-raised);
+  color: var(--sig-text);
+  border: 1px solid var(--sig-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.sig-btn-secondary:hover:not(:disabled) {
+  background: var(--sig-surface-hover);
+  border-color: var(--sig-text-slate);
+}
+
+.sig-btn-sm {
+  min-height: 36px;
+  padding: 0.4rem 0.95rem;
+  font-size: 0.8125rem;
+  border-radius: var(--sig-radius-sm);
+}
+
+.sig-btn-switch {
+  background: rgba(251, 191, 36, 0.12);
+  color: var(--sig-grace);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+}
+
+.sig-btn-switch:hover:not(:disabled) {
+  background: rgba(251, 191, 36, 0.22);
+}
+
+/* ── Mobile Navigation Toggle & Drawer ────────────────────────────────── */
+.sig-mobile-nav-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border);
+  border-radius: var(--sig-radius-sm);
+  color: var(--sig-text);
+  cursor: pointer;
+  transition: all var(--sig-transition-fast);
+}
+
+@media (min-width: 900px) {
+  .sig-mobile-nav-toggle {
+    display: none;
+  }
+}
+
+.sig-mobile-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 95;
+}
+
+.sig-mobile-drawer {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: var(--sig-surface-popover);
+  border-bottom: 1px solid var(--sig-border);
+  padding: 1.25rem;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
+  z-index: 105;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.sig-mobile-drawer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sig-mobile-drawer-link {
+  display: block;
+  padding: 0.75rem 1rem;
+  border-radius: var(--sig-radius-sm);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--sig-text);
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border-subtle);
+  transition: all var(--sig-transition-fast);
+}
+
+.sig-mobile-drawer-link:hover {
+  background: var(--sig-surface-hover);
+  border-color: var(--sig-border);
+  color: var(--sig-mint);
+}
+
+.sig-mobile-drawer-footer {
+  border-top: 1px solid var(--sig-border-subtle);
+  padding-top: 1rem;
+}
+
+/* ── Persistent Global Background ───────────────────────────────────── */
+.sig-global-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sig-global-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 25%, transparent 25%, rgba(11, 15, 18, 0.35) 75%, rgba(11, 15, 18, 0.65) 100%);
+  pointer-events: none;
+}
+
+.sig-main-content {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── Editorial Hero Section with Pattern Waves ────────────────────────── */
+.sig-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--sig-radius-xl);
+  border: 1px solid var(--sig-border);
+  background: rgba(11, 15, 18, 0.40);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  padding: 2.75rem 1.25rem 2.25rem;
+  margin-bottom: 2.5rem;
+  scroll-margin-top: 84px;
+}
+
+@media (max-width: 767px) {
+  .sig-hero {
+    min-height: calc(88svh - 68px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 3rem 1.25rem 2.5rem;
+    margin-bottom: 2.5rem;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 899px) {
+  .sig-hero {
+    padding: 3.5rem 2rem 3rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .sig-hero {
+    padding: 4.5rem 3rem 4rem;
+  }
+}
+
+.sig-hero-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.sig-hero-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 70% 40%, rgba(11, 15, 18, 0.35) 0%, rgba(11, 15, 18, 0.82) 65%, #0B0F12 100%);
+  pointer-events: none;
+}
+
+.sig-hero-grid-elevated {
+  position: relative;
+  z-index: 1;
+}
+
+.sig-hero-grid {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+}
+
+@media (min-width: 900px) {
+  .sig-hero-grid {
+    grid-template-columns: 1.24fr 0.76fr;
+  }
+}
+
+.sig-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 4px;
+  background: var(--sig-mint-muted);
+  border: 1px solid rgba(207, 247, 212, 0.25);
+  font-family: var(--sig-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sig-mint);
+  margin-bottom: max(5cm, 190px);
+}
+
+.sig-hero-title {
+  font-size: clamp(1.35rem, 5.8vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  white-space: nowrap !important;
+  margin-top: 0;
+  margin-bottom: 1.5rem;
+  max-width: 100%;
+}
+
+@media (max-width: 365px) {
+  .sig-hero-title {
+    font-size: 1.35rem;
+  }
+}
+
+@media (min-width: 366px) and (max-width: 380px) {
+  .sig-hero-title {
+    font-size: 1.48rem;
+  }
+}
+
+@media (min-width: 381px) and (max-width: 415px) {
+  .sig-hero-title {
+    font-size: 1.62rem;
+  }
+}
+
+@media (min-width: 416px) and (max-width: 639px) {
+  .sig-hero-title {
+    font-size: 1.85rem;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 767px) {
+  .sig-hero-title {
+    font-size: 2.25rem;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 899px) {
+  .sig-hero-title {
+    font-size: 2.5rem;
+    line-height: 1.2;
+    margin-bottom: 1.75rem;
+    white-space: nowrap !important;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .sig-hero-title {
+    font-size: 2.65rem;
+    line-height: 1.2;
+    margin-bottom: 1.75rem;
+    white-space: nowrap !important;
+  }
+}
+
+@media (min-width: 1200px) {
+  .sig-hero-title {
+    font-size: 2.95rem;
+    line-height: 1.2;
+    margin-bottom: 1.75rem;
+    white-space: nowrap !important;
+  }
+}
+
+.sig-hero-description {
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--sig-text-muted);
+  margin-bottom: 1.75rem;
+  max-width: 580px;
+}
+
+@media (min-width: 768px) {
+  .sig-hero-description {
+    font-size: 1.0625rem;
+    line-height: 1.7;
+    margin-bottom: 2.25rem;
+  }
+}
+
+.sig-hero-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  width: 100%;
+  margin-bottom: 2.25rem;
+}
+
+.sig-hero-actions .sig-btn-primary {
+  background: var(--sig-mint);
+  color: var(--sig-mint-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.sig-hero-actions .sig-btn-primary:hover:not(:disabled) {
+  background: var(--sig-mint-hover);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.sig-hero-actions .sig-btn-secondary {
+  background: #EBECEF;
+  color: #0B0F12;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 6px rgba(0, 0, 0, 0.35);
+  font-weight: 600;
+}
+
+.sig-hero-actions .sig-btn-secondary:hover:not(:disabled) {
+  background: #FFFFFF;
+  color: #0B0F12;
+  border-color: #FFFFFF;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+@media (max-width: 639px) {
+  .sig-hero-actions .sig-btn {
+    width: 100%;
+    min-height: 48px;
+    padding: 0.85rem 1.25rem;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .sig-hero-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: auto;
+    gap: 0.875rem;
+    margin-bottom: 2.5rem;
+  }
+  .sig-hero-actions .sig-btn {
+    width: auto;
+    min-height: 44px;
+  }
+}
+
+/* ── Schematic Track (Timeline Preview & Continuous Process Animation) ── */
+.sig-schematic-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  max-width: 540px;
+  padding: 1rem 1.25rem;
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border);
+  border-radius: var(--sig-radius-lg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  position: relative;
+}
+
+@media (max-width: 540px) {
+  .sig-schematic-track {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 1.15rem 1rem;
+    gap: 0;
+  }
+}
+
+.sig-schematic-node {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0.65rem 0.5rem;
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border-subtle);
+  border-radius: var(--sig-radius-sm);
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+}
+
+.sig-schematic-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-bottom: 0.35rem;
+  transition: box-shadow 0.4s ease, transform 0.4s ease;
+}
+
+.sig-schematic-node-active .sig-schematic-dot {
+  background: var(--sig-active);
+  box-shadow: 0 0 6px var(--sig-active);
+}
+
+.sig-schematic-node-grace .sig-schematic-dot {
+  background: var(--sig-grace);
+  box-shadow: 0 0 6px var(--sig-grace);
+}
+
+.sig-schematic-node-claimable .sig-schematic-dot {
+  background: var(--sig-claimable);
+  box-shadow: 0 0 6px var(--sig-claimable);
+}
+
+/* Continuous Process Pulse Keyframes */
+@keyframes sig-pulse-active {
+  0%, 28% {
+    border-color: rgba(52, 211, 153, 0.55);
+    background: rgba(52, 211, 153, 0.08);
+    box-shadow: 0 0 14px rgba(52, 211, 153, 0.2);
+    transform: translateY(-1px);
+  }
+  33%, 100% {
+    border-color: var(--sig-border-subtle);
+    background: var(--sig-surface-raised);
+    box-shadow: none;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sig-pulse-grace {
+  0%, 28% {
+    border-color: var(--sig-border-subtle);
+    background: var(--sig-surface-raised);
+    box-shadow: none;
+    transform: translateY(0);
+  }
+  33%, 61% {
+    border-color: rgba(251, 191, 36, 0.55);
+    background: rgba(251, 191, 36, 0.08);
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.2);
+    transform: translateY(-1px);
+  }
+  66%, 100% {
+    border-color: var(--sig-border-subtle);
+    background: var(--sig-surface-raised);
+    box-shadow: none;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sig-pulse-claimable {
+  0%, 61% {
+    border-color: var(--sig-border-subtle);
+    background: var(--sig-surface-raised);
+    box-shadow: none;
+    transform: translateY(0);
+  }
+  66%, 94% {
+    border-color: rgba(248, 113, 113, 0.55);
+    background: rgba(248, 113, 113, 0.08);
+    box-shadow: 0 0 14px rgba(248, 113, 113, 0.2);
+    transform: translateY(-1px);
+  }
+  100% {
+    border-color: var(--sig-border-subtle);
+    background: var(--sig-surface-raised);
+    box-shadow: none;
+    transform: translateY(0);
+  }
+}
+
+.sig-schematic-node-active {
+  animation: sig-pulse-active 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.sig-schematic-node-grace {
+  animation: sig-pulse-grace 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.sig-schematic-node-claimable {
+  animation: sig-pulse-claimable 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Connectors & Travelling Beams */
+.sig-schematic-connector {
+  width: 24px;
+  height: 2px;
+  background: var(--sig-border);
+  flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 1px;
+}
+
+.sig-connector-beam {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 1px;
+}
+
+@keyframes sig-beam-1 {
+  0%, 10% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  28% {
+    transform: translateX(100%);
+    opacity: 1;
+  }
+  30%, 100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes sig-beam-2 {
+  0%, 42% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  46% {
+    opacity: 1;
+  }
+  60% {
+    transform: translateX(100%);
+    opacity: 1;
+  }
+  63%, 100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+.sig-connector-beam-1 {
+  background: linear-gradient(90deg, transparent, var(--sig-active) 70%, #fff);
+  box-shadow: 0 0 6px var(--sig-active);
+  animation: sig-beam-1 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.sig-connector-beam-2 {
+  background: linear-gradient(90deg, transparent, var(--sig-grace) 70%, #fff);
+  box-shadow: 0 0 6px var(--sig-grace);
+  animation: sig-beam-2 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (max-width: 540px) {
+  .sig-schematic-connector {
+    width: 2px;
+    height: 16px;
+    align-self: center;
+    margin: 4px 0;
+  }
+
+  @keyframes sig-beam-1-v {
+    0%, 10% {
+      transform: translateY(-100%);
+      opacity: 0;
+    }
+    14% {
+      opacity: 1;
+    }
+    28% {
+      transform: translateY(100%);
+      opacity: 1;
+    }
+    30%, 100% {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+  }
+
+  @keyframes sig-beam-2-v {
+    0%, 42% {
+      transform: translateY(-100%);
+      opacity: 0;
+    }
+    46% {
+      opacity: 1;
+    }
+    60% {
+      transform: translateY(100%);
+      opacity: 1;
+    }
+    63%, 100% {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+  }
+
+  .sig-connector-beam-1 {
+    background: linear-gradient(180deg, transparent, var(--sig-active) 70%, #fff);
+    animation: sig-beam-1-v 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  .sig-connector-beam-2 {
+    background: linear-gradient(180deg, transparent, var(--sig-grace) 70%, #fff);
+    animation: sig-beam-2-v 6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+
+.sig-schematic-label {
   font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--sig-text);
+}
+
+.sig-schematic-sub {
+  font-size: 0.6875rem;
+  color: var(--sig-text-slate);
+  margin-top: 0.1rem;
+}
+
+/* ── 3D Interactive Signature Motif Component ────────────────────────── */
+.sig-motif-wrapper {
+  width: 100%;
+  perspective: 1200px;
+  display: flex;
+  justify-content: center;
+}
+
+.sig-motif-card {
+  width: 100%;
+  background: linear-gradient(145deg, #161D24 0%, #10161C 50%, #0D1217 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--sig-radius-xl);
+  padding: 1.5rem 1.75rem;
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 20px 48px -10px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(255, 255, 255, 0.05);
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  will-change: transform;
+  touch-action: none;
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sig-motif-card-interactive {
+  transition: transform 0.08s ease-out, box-shadow 0.2s ease;
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 28px 60px -12px rgba(0, 0, 0, 0.8),
+    0 0 20px rgba(207, 247, 212, 0.08),
+    0 0 0 1px rgba(207, 247, 212, 0.15);
+}
+
+.sig-motif-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  z-index: 2;
+  mix-blend-mode: overlay;
+}
+
+.sig-motif-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 85% 15%, rgba(207, 247, 212, 0.06) 0%, transparent 60%);
+  border-radius: inherit;
+  z-index: 1;
+}
+
+.sig-motif-content-layer {
+  position: relative;
+  z-index: 3;
+  transform: translateZ(10px);
+}
+
+@media (max-width: 640px) {
+  .sig-motif-card {
+    padding: 1.25rem 1.15rem;
+  }
+}
+
+.sig-motif-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.sig-motif-seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 4px;
+  background: var(--sig-mint-muted);
+  border: 1px solid rgba(207, 247, 212, 0.3);
+  font-family: var(--sig-font-mono);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.sig-motif-seal-text {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--sig-mint);
+}
+
+.sig-motif-hash {
+  font-size: 0.75rem;
+  color: var(--sig-text-slate);
+}
+
+.sig-motif-canvas {
+  width: 100%;
+  height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0.5rem 0;
+}
+
+.sig-motif-svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Stroke drawing animation (triggered 2s after scroll into view) */
+.sig-motif-stroke-main {
+  stroke-dasharray: 800;
+  stroke-dashoffset: 800;
+  opacity: 0;
+  transition: stroke-dashoffset 2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+
+.sig-motif-stroke-cross {
+  stroke-dasharray: 200;
+  stroke-dashoffset: 200;
+  opacity: 0;
+  transition: stroke-dashoffset 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.6s, opacity 0.2s ease 0.6s;
+}
+
+.sig-motif-dot {
+  opacity: 0;
+  transition: opacity 0.4s ease 1.8s;
+}
+
+.sig-motif-drawn .sig-motif-stroke-main {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+.sig-motif-drawn .sig-motif-stroke-cross {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+.sig-motif-drawn .sig-motif-dot {
+  opacity: 1;
+}
+
+.sig-motif-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--sig-border-subtle);
+  font-size: 0.75rem;
+}
+
+.sig-motif-caption {
+  color: var(--sig-text-muted);
+}
+
+.sig-motif-timestamp {
+  color: var(--sig-text-slate);
+  font-size: 0.6875rem;
+}
+
+/* ── Safety Notice Card (Manifesto) ─────────────────────────────────── */
+.sig-safety-card {
+  display: flex;
+  gap: 1.25rem;
+  padding: 1.5rem 1.75rem;
+  border-radius: var(--sig-radius-lg);
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border);
+  border-left: 3px solid var(--sig-mint);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+@media (max-width: 640px) {
+  .sig-safety-card {
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1.25rem 1rem;
+  }
+}
+
+.sig-safety-indicator {
+  flex-shrink: 0;
+  color: var(--sig-mint);
+  margin-top: 2px;
+}
+
+.sig-safety-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--sig-text);
+  margin-bottom: 0.4rem;
+}
+
+.sig-safety-text {
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--sig-text-muted);
+}
+
+/* ── Section & Headers ──────────────────────────────────────────────── */
+.sig-section {
+  padding: 3rem 0;
+  scroll-margin-top: 84px;
+}
+
+section[id] {
+  scroll-margin-top: 84px;
+}
+
+.sig-section-header {
+  margin-bottom: 1.75rem;
+}
+
+.sig-section-title {
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--sig-text);
+}
+
+.sig-section-subtitle {
+  font-size: 0.875rem;
+  color: var(--sig-text-slate);
+  margin-top: 0.35rem;
+}
+
+/* ── Badges ─────────────────────────────────────────────────────────── */
+.sig-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+  font-family: var(--sig-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
-dd {
-  margin: 0.15rem 0 0;
-  overflow-wrap: anywhere;
+.sig-badge-mint {
+  background: var(--sig-mint-muted);
+  color: var(--sig-mint);
+  border: 1px solid rgba(207, 247, 212, 0.25);
 }
 
-a {
-  color: var(--amber);
+.sig-badge-active {
+  background: var(--sig-active-bg);
+  color: var(--sig-active);
+  border: 1px solid rgba(52, 211, 153, 0.25);
 }
 
-button {
-  min-height: 44px;
-  margin-top: 0.4rem;
-  padding: 0.65rem 1rem;
-  border: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font: 600 0.95rem/1 ui-sans-serif, system-ui, sans-serif;
+.sig-badge-grace {
+  background: var(--sig-grace-bg);
+  color: var(--sig-grace);
+  border: 1px solid rgba(251, 191, 36, 0.25);
+}
+
+.sig-badge-claimable {
+  background: var(--sig-claimable-bg);
+  color: var(--sig-claimable);
+  border: 1px solid rgba(248, 113, 113, 0.25);
+}
+
+.sig-badge-slate {
+  background: var(--sig-surface-raised);
+  color: var(--sig-text-slate);
+  border: 1px solid var(--sig-border);
+}
+
+/* ── Cards ──────────────────────────────────────────────────────────── */
+.sig-card {
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border);
+  border-radius: var(--sig-radius-lg);
+  padding: 1.5rem;
+  transition: border-color var(--sig-transition-fast), transform var(--sig-transition-fast), box-shadow var(--sig-transition-fast);
+}
+
+.sig-card:hover {
+  border-color: rgba(207, 247, 212, 0.35);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.5);
+}
+
+.sig-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.sig-card-icon {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--sig-radius-sm);
+  background: var(--sig-surface-raised);
+  color: var(--sig-mint);
+  border: 1px solid var(--sig-border);
+  flex-shrink: 0;
+}
+
+.sig-card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--sig-text);
+}
+
+.sig-card-body {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--sig-text-muted);
+}
+
+/* ── Grid ───────────────────────────────────────────────────────────── */
+.sig-grid {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .sig-grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 900px) {
+  .sig-grid-4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* ── Lifecycle Component Styles ─────────────────────────────────────── */
+.sig-lifecycle-progress {
+  display: flex;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  padding: 0 0.5rem;
+}
+
+.sig-progress-segment {
+  display: flex;
+  align-items: center;
+  flex: 1;
+}
+
+.sig-progress-segment:last-child {
+  flex: 0;
+}
+
+.sig-progress-node {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--sig-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--sig-text-slate);
+  flex-shrink: 0;
+  transition: all var(--sig-transition-fast);
+}
+
+.sig-progress-node-active {
+  background: var(--sig-mint);
+  border-color: var(--sig-mint);
+  color: var(--sig-mint-text);
+  box-shadow: 0 0 14px var(--sig-mint-glow);
+}
+
+.sig-progress-node-past {
+  background: var(--sig-surface-raised);
+  border-color: var(--sig-mint);
+  color: var(--sig-mint);
+}
+
+.sig-progress-line {
+  flex: 1;
+  height: 2px;
+  background: var(--sig-border);
+  margin: 0 0.5rem;
+  transition: background var(--sig-transition-fast);
+}
+
+.sig-progress-line-active {
+  background: var(--sig-mint);
+}
+
+.sig-lifecycle-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+@media (max-width: 480px) {
+  .sig-lifecycle-tabs {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 768px) {
+  .sig-lifecycle-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.sig-lifecycle-tab {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.75rem 0.85rem;
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border);
+  border-radius: var(--sig-radius);
+  color: var(--sig-text-muted);
   cursor: pointer;
+  transition: all var(--sig-transition-fast);
+  text-align: left;
 }
 
-button:disabled {
-  cursor: wait;
-  opacity: 0.7;
+.sig-lifecycle-tab:hover {
+  background: var(--sig-surface-hover);
+  border-color: var(--sig-text-slate);
 }
 
-.mono,
-.meta {
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 0.86rem;
+.sig-lifecycle-tab-active {
+  background: var(--sig-surface-raised);
+  border-color: var(--sig-mint);
+  color: var(--sig-text);
+  box-shadow: 0 0 16px var(--sig-mint-muted);
 }
 
-.meta,
-.error {
-  color: var(--muted);
+.sig-lifecycle-tab-num {
+  font-family: var(--sig-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--sig-mint);
 }
 
-.error {
-  color: var(--danger);
+.sig-lifecycle-tab-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sig-lifecycle-card {
+  padding: 1.75rem;
+}
+
+@media (max-width: 640px) {
+  .sig-lifecycle-card {
+    padding: 1.25rem 1rem;
+  }
+  .sig-card {
+    padding: 1.25rem 1rem;
+  }
+}
+
+.sig-lifecycle-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.sig-lifecycle-trigger {
+  font-size: 0.6875rem;
+  color: var(--sig-text-slate);
+}
+
+.sig-lifecycle-card-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-top: 0.25rem;
+}
+
+.sig-lifecycle-counter {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--sig-text-slate);
+  background: var(--sig-surface-raised);
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--sig-border);
+  white-space: nowrap;
+}
+
+.sig-lifecycle-summary {
+  font-size: 0.9375rem;
+  color: var(--sig-text);
+  line-height: 1.6;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--sig-border-subtle);
+}
+
+.sig-lifecycle-details-grid {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 768px) {
+  .sig-lifecycle-details-grid {
+    grid-template-columns: 1.2fr 0.8fr;
+  }
+}
+
+.sig-lifecycle-col-heading {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--sig-text-slate);
+  margin-bottom: 0.75rem;
+}
+
+.sig-lifecycle-rule-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sig-lifecycle-rule-list li {
+  position: relative;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+  color: var(--sig-text-muted);
+  line-height: 1.55;
+}
+
+.sig-lifecycle-rule-list li::before {
+  content: "→";
+  position: absolute;
+  left: 0;
+  color: var(--sig-mint);
+  font-family: var(--sig-font-mono);
+}
+
+.sig-lifecycle-role-box {
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border);
+  border-radius: var(--sig-radius);
+  padding: 1rem;
+}
+
+.sig-role-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sig-text);
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.sig-role-desc {
+  font-size: 0.8125rem;
+  color: var(--sig-text-muted);
+  line-height: 1.5;
+}
+
+/* ── Dashboard Section & Empty States ───────────────────────────────── */
+.sig-dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.sig-dashboard-account-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.85rem;
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+}
+
+.sig-notice-banner {
+  display: flex;
+  gap: 0.85rem;
+  padding: 0.9rem 1.15rem;
+  border-radius: var(--sig-radius);
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  margin-bottom: 1.5rem;
+}
+
+.sig-notice-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--sig-grace);
+  margin-top: 2px;
+}
+
+.sig-notice-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--sig-grace);
+  margin-bottom: 0.2rem;
+}
+
+.sig-notice-text {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--sig-text-muted);
+}
+
+.sig-switch-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--sig-radius-sm);
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.25);
+  color: var(--sig-claimable);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.sig-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 3.5rem 1.5rem;
+  border-radius: var(--sig-radius-lg);
+  border: 1px dashed var(--sig-border);
+  background: var(--sig-surface);
+  text-align: center;
+}
+
+.sig-empty-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--sig-radius);
+  background: var(--sig-mint-muted);
+  color: var(--sig-mint);
+}
+
+.sig-empty-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--sig-text);
+}
+
+.sig-empty-text {
+  font-size: 0.875rem;
+  color: var(--sig-text-muted);
+  max-width: 420px;
+  line-height: 1.6;
+}
+
+/* ── Technical Specifications (DL) ──────────────────────────────────── */
+.sig-dl {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.sig-spec-grid {
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .sig-spec-grid {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+
+.sig-dl dt {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sig-text-slate);
+}
+
+.sig-dl dd {
+  margin: 0.2rem 0 0;
+  font-size: 0.9375rem;
+  color: var(--sig-text);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.sig-spec-note {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--sig-text-slate);
+  margin-top: 0.15rem;
+}
+
+/* ── Accessible Wallet Modal ────────────────────────────────────────── */
+.sig-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.sig-modal-card {
+  width: 100%;
+  max-width: 460px;
+  background: var(--sig-surface-popover);
+  border: 1px solid var(--sig-border);
+  border-radius: var(--sig-radius-xl);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.sig-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 1.5rem 1.5rem 1rem;
+  border-bottom: 1px solid var(--sig-border-subtle);
+}
+
+.sig-modal-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.sig-modal-subtitle {
+  font-size: 0.8125rem;
+  color: var(--sig-text-slate);
+  margin-top: 0.2rem;
+}
+
+.sig-modal-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--sig-radius-sm);
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border);
+  color: var(--sig-text-muted);
+  cursor: pointer;
+  transition: all var(--sig-transition-fast);
+}
+
+.sig-modal-close:hover {
+  background: var(--sig-surface-hover);
+  color: var(--sig-text);
+  border-color: var(--sig-text-slate);
+}
+
+.sig-modal-error {
+  display: flex;
+  gap: 0.65rem;
+  padding: 0.75rem 1.25rem;
+  background: rgba(248, 113, 113, 0.1);
+  border-bottom: 1px solid rgba(248, 113, 113, 0.25);
+  color: var(--sig-claimable);
+}
+
+.sig-modal-body {
+  padding: 1.25rem 1.5rem;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.sig-wallet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sig-wallet-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: var(--sig-radius);
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border);
+  color: var(--sig-text);
+  cursor: pointer;
+  transition: all var(--sig-transition-fast);
+}
+
+.sig-wallet-item:hover:not(:disabled) {
+  background: var(--sig-surface-hover);
+  border-color: var(--sig-mint);
+  transform: translateY(-1px);
+}
+
+.sig-wallet-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sig-wallet-item-left {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.sig-wallet-icon {
+  border-radius: 6px;
+  object-fit: contain;
+}
+
+.sig-wallet-icon-fallback {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sig-mint);
+}
+
+.sig-wallet-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  display: block;
+}
+
+.sig-wallet-type {
+  font-size: 0.6875rem;
+  color: var(--sig-text-slate);
+  display: block;
+}
+
+.sig-wallet-item-right {
+  color: var(--sig-text-slate);
+}
+
+.sig-wallet-status {
+  font-size: 0.75rem;
+  color: var(--sig-mint);
+}
+
+.sig-modal-empty {
+  text-align: center;
+  padding: 1.5rem 0.5rem;
+}
+
+.sig-modal-empty-icon {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 0.85rem;
+  border-radius: var(--sig-radius);
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sig-text-slate);
+}
+
+.sig-modal-empty-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.sig-modal-empty-text {
+  font-size: 0.8125rem;
+  color: var(--sig-text-muted);
+  line-height: 1.5;
+  margin-bottom: 1.25rem;
+}
+
+.sig-install-wallet-guide {
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border);
+  border-radius: var(--sig-radius);
+  padding: 1rem;
+  text-align: left;
+}
+
+.sig-install-guide-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--sig-text-slate);
+  margin-bottom: 0.65rem;
+}
+
+.sig-install-links {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.sig-install-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--sig-mint);
+  transition: all var(--sig-transition-fast);
+}
+
+.sig-install-chip:hover {
+  background: var(--sig-surface-hover);
+  border-color: var(--sig-mint);
+}
+
+.sig-modal-footer {
+  padding: 0.85rem 1.5rem;
+  background: var(--sig-surface);
+  border-top: 1px solid var(--sig-border-subtle);
+  font-size: 0.75rem;
+}
+
+.sig-modal-footer-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  color: var(--sig-text-slate);
+}
+
+.sig-modal-footer-sub {
+  font-size: 0.6875rem;
+  color: var(--sig-text-slate);
+}
+
+/* ── Footer ─────────────────────────────────────────────────────────── */
+.sig-footer {
+  margin-top: 4.5rem;
+  padding: 2.5rem 0;
+  border-top: 1px solid var(--sig-border-subtle);
+  background: rgba(11, 15, 18, 0.7);
+}
+
+.sig-footer-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.sig-footer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.sig-footer-links {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.sig-footer-link {
+  font-size: 0.8125rem;
+  color: var(--sig-text-slate);
+  transition: color var(--sig-transition-fast);
+}
+
+.sig-footer-link:hover {
+  color: var(--sig-mint);
+}
+
+.sig-footer-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--sig-text-slate);
+  line-height: 1.6;
+}
+
+.sig-footer-subtext {
+  font-size: 0.6875rem;
+  opacity: 0.8;
+}
+
+/* ── Animations & Focus States ──────────────────────────────────────── */
+@keyframes sig-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sig-scale {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.sig-animate-fade {
+  animation: sig-fade var(--sig-transition) ease both;
+}
+
+.sig-animate-scale {
+  animation: sig-scale var(--sig-transition) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sig-mint);
+  outline-offset: 2px;
+}
+
+/* ── Scroll-Triggered Reveals ───────────────────────────────────────── */
+.sig-reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 650ms cubic-bezier(0.16, 1, 0.3, 1), transform 650ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.sig-reveal-visible {
+  opacity: 1 !important;
+  transform: translateY(0) !important;
+}
+
+.sig-reveal-stagger > * {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 600ms cubic-bezier(0.16, 1, 0.3, 1), transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.sig-reveal-visible.sig-reveal-stagger > *,
+.sig-reveal-visible .sig-reveal-stagger > *,
+.sig-reveal-stagger.sig-reveal-visible > * {
+  opacity: 1 !important;
+  transform: translateY(0) !important;
+}
+
+.sig-reveal-visible.sig-reveal-stagger > *:nth-child(1),
+.sig-reveal-visible .sig-reveal-stagger > *:nth-child(1),
+.sig-reveal-stagger.sig-reveal-visible > *:nth-child(1) {
+  transition-delay: 80ms;
+}
+
+.sig-reveal-visible.sig-reveal-stagger > *:nth-child(2),
+.sig-reveal-visible .sig-reveal-stagger > *:nth-child(2),
+.sig-reveal-stagger.sig-reveal-visible > *:nth-child(2) {
+  transition-delay: 180ms;
+}
+
+.sig-reveal-visible.sig-reveal-stagger > *:nth-child(3),
+.sig-reveal-visible .sig-reveal-stagger > *:nth-child(3),
+.sig-reveal-stagger.sig-reveal-visible > *:nth-child(3) {
+  transition-delay: 280ms;
+}
+
+.sig-reveal-visible.sig-reveal-stagger > *:nth-child(4),
+.sig-reveal-visible .sig-reveal-stagger > *:nth-child(4),
+.sig-reveal-stagger.sig-reveal-visible > *:nth-child(4) {
+  transition-delay: 380ms;
+}
+
+/* ── Reduced Motion Accessibility ───────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .sig-reveal,
+  .sig-reveal-stagger > *,
+  .sig-reveal-visible,
+  .sig-reveal-visible.sig-reveal-stagger > *,
+  .sig-reveal-visible .sig-reveal-stagger > *,
+  .sig-reveal-stagger.sig-reveal-visible > * {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .sig-motif-stroke-main,
+  .sig-motif-stroke-cross,
+  .sig-motif-dot {
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+    transition: none !important;
+  }
+
+  .sig-motif-card {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .sig-schematic-node-active,
+  .sig-schematic-node-grace,
+  .sig-schematic-node-claimable,
+  .sig-connector-beam-1,
+  .sig-connector-beam-2 {
+    animation: none !important;
+  }
 }
