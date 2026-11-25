@@ -3,26 +3,59 @@ import { isAddress, type Address } from "viem";
 /**
  * Contract deployment configuration.
  *
- * The factory address is read from the NEXT_PUBLIC_SIGNATURE_FACTORY_ADDRESS
- * environment variable and validated with Viem's isAddress().
- * When absent or invalid, the application renders a clear notice
- * that no factory is deployed and disables vault creation.
+ * Factory addresses are strictly network-aware and resolved by chain ID:
+ * - Hardhat Local (31337): reads NEXT_PUBLIC_LOCAL_FACTORY_ADDRESS
+ *   (or NEXT_PUBLIC_SIGNATURE_FACTORY_ADDRESS if on 31337 / local mode).
+ * - X Layer Testnet (1952): reads NEXT_PUBLIC_XLAYER_FACTORY_ADDRESS.
  *
- * Do not hardcode a factory address. The contracts have not been deployed.
+ * If a factory is not configured for the active chain, getFactoryAddress() returns undefined.
+ * It NEVER falls back to a generic address across networks.
+ * All addresses are validated with Viem's isAddress() before use.
  */
 
-const rawFactoryAddress = process.env.NEXT_PUBLIC_SIGNATURE_FACTORY_ADDRESS?.trim();
+export function getFactoryAddress(chainId?: number): Address | undefined {
+  if (!chainId) return undefined;
 
-export const FACTORY_ADDRESS: Address | undefined =
-  rawFactoryAddress && isAddress(rawFactoryAddress)
-    ? (rawFactoryAddress as Address)
-    : undefined;
+  let rawAddress: string | undefined;
+
+  if (chainId === 31337) {
+    rawAddress =
+      process.env.NEXT_PUBLIC_LOCAL_FACTORY_ADDRESS?.trim() ||
+      (process.env.NEXT_PUBLIC_CHAIN_ID === "31337" ||
+      process.env.NEXT_PUBLIC_ENABLE_LOCAL_NETWORK === "true"
+        ? process.env.NEXT_PUBLIC_SIGNATURE_FACTORY_ADDRESS?.trim()
+        : undefined);
+  } else if (chainId === 1952) {
+    rawAddress = process.env.NEXT_PUBLIC_XLAYER_FACTORY_ADDRESS?.trim();
+  }
+
+  if (rawAddress && isAddress(rawAddress)) {
+    return rawAddress as Address;
+  }
+
+  return undefined;
+}
 
 /**
- * Whether a factory address is configured and valid.
- * Components should check this before enabling vault creation controls.
+ * Whether a factory address is configured and valid for the specified chain.
  */
-export const isFactoryConfigured = FACTORY_ADDRESS !== undefined;
+export function isFactoryConfiguredForChain(chainId?: number): boolean {
+  return getFactoryAddress(chainId) !== undefined;
+}
+
+/**
+ * Target network factory address (default environment resolution).
+ * Deprecated for multi-chain wallet interactions; use getFactoryAddress(chainId) instead.
+ */
+const defaultChainId =
+  process.env.NEXT_PUBLIC_CHAIN_ID === "31337" ? 31337 : 1952;
+export const FACTORY_ADDRESS: Address | undefined =
+  getFactoryAddress(defaultChainId);
+
+/**
+ * Deprecated for multi-chain wallet interactions; use isFactoryConfiguredForChain(chainId) instead.
+ */
+export const isFactoryConfigured: boolean = FACTORY_ADDRESS !== undefined;
 
 /**
  * Contract-defined period bounds (in seconds).

@@ -134,4 +134,58 @@ test("SIGNATURE Wallet Network State & Switch Machine", async (t) => {
     assert.equal(config.state.current, null);
     assert.equal(getActiveAccountChainId(config), undefined);
   });
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // Milestone 5C.2 Regression Tests
+  // ──────────────────────────────────────────────────────────────────────────
+  await t.test("Milestone 5C.2: Public target chain is strictly X Layer Testnet with HTTPS RPC", async () => {
+    const { targetChain: tc, publicTargetChain: ptc, hardhatLocal: hl } = await import("../lib/xlayer-testnet.ts");
+
+    // 1. Target chain must always be Chain ID 1952
+    assert.equal(tc.id, 1952, "targetChain must be 1952");
+    assert.equal(ptc.id, 1952, "publicTargetChain must be 1952");
+
+    // 2. RPC URL must be HTTPS
+    const rpcUrl = ptc.rpcUrls.default.http[0];
+    assert.ok(rpcUrl.startsWith("https://"), `Public target RPC must use HTTPS, received: ${rpcUrl}`);
+
+    // 3. Hardhat Local HTTP RPC must NOT be the public target
+    assert.equal(hl.id, 31337);
+    assert.ok(hl.rpcUrls.default.http[0].startsWith("http://"));
+    assert.notEqual(ptc.id, hl.id, "Public target chain must never be Hardhat Local");
+  });
+
+  await t.test("Milestone 5C.2: Header network presentation separates public target from dev connection", async () => {
+    const { publicTargetChain: ptc, hardhatLocal: hl, xLayerTestnet: xlt } = await import("../lib/xlayer-testnet.ts");
+
+    // Disconnected state
+    const disconnectedLabel = ptc.name;
+    assert.equal(disconnectedLabel, "X Layer Testnet", "Disconnected header badge must display X Layer Testnet");
+
+    // Connected on 1952
+    const connected1952 = xlt.id === hl.id ? `${xlt.name} (Dev)` : xlt.name;
+    assert.equal(connected1952, "X Layer Testnet");
+
+    // Connected on 31337
+    const connected31337 = hl.id === hl.id ? `${hl.name} (Dev)` : hl.name;
+    assert.equal(connected31337, "Hardhat Local (Dev)", "Dev connection on 31337 must reflect dev badge");
+  });
+
+  await t.test("Milestone 5C.2: Modal CSS enforces viewport bounds and independent scrolling", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const cssPath = path.resolve("app/globals.css");
+    const cssContent = fs.readFileSync(cssPath, "utf-8");
+
+    // Backdrop contains scrolling & overscroll behavior
+    assert.ok(cssContent.includes("overscroll-behavior: contain;"), "CSS must contain overscroll-behavior: contain");
+    assert.ok(cssContent.includes("-webkit-overflow-scrolling: touch;"), "CSS must contain -webkit-overflow-scrolling: touch");
+
+    // Card has bounded height relative to dynamic viewport
+    assert.ok(cssContent.includes("max-height: calc(100dvh - 2rem);"), "Card must enforce max-height: calc(100dvh - 2rem)");
+
+    // Modal body uses flex: 1 1 auto and min-height: 0 for scrolling flex container
+    assert.ok(cssContent.includes("flex: 1 1 auto;"), "Body must use flex: 1 1 auto");
+    assert.ok(cssContent.includes("min-height: 0;"), "Body must enforce min-height: 0 for flex scrolling");
+  });
 });

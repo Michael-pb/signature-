@@ -1,23 +1,36 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { useAccount, useDisconnect } from "wagmi";
 
 import { WalletModal } from "./wallet-modal";
 import { useIsMounted } from "../../lib/hooks/use-is-mounted";
 import { shortenAddress } from "../../lib/utils";
-import { xLayerTestnet } from "../../lib/xlayer-testnet";
+import {
+  publicTargetChain,
+  targetChain,
+  supportedChains,
+  isSupportedChainId,
+  xLayerTestnet,
+  hardhatLocal,
+} from "../../lib/xlayer-testnet";
+import { isMainnetChainId, xLayerMainnet } from "../../lib/xlayer-mainnet";
 
 const NAV_ITEMS = [
-  { label: "Overview", href: "#overview" },
-  { label: "Lifecycle", href: "#lifecycle" },
-  { label: "Safety", href: "#safety" },
-  { label: "Dashboard", href: "#dashboard" },
-  { label: "Specifications", href: "#specifications" },
+  { label: "Overview", href: "/#overview" },
+  { label: "Lifecycle", href: "/#lifecycle" },
+  { label: "Safety", href: "/#safety" },
+  { label: "Dashboard", href: "/#dashboard" },
+  { label: "TapeOut", href: "/tapeout-publish" },
+  { label: "Specifications", href: "/#specifications" },
 ];
 
 export function Header() {
   const mounted = useIsMounted();
+  const pathname = usePathname();
+  const isPublishPage = pathname === "/tapeout-publish";
+
   const { address, isConnected, chainId } = useAccount();
   const { disconnect } = useDisconnect();
 
@@ -60,7 +73,17 @@ export function Header() {
     }
   }, [mobileNavOpen]);
 
-  const isCorrectNetwork = chainId === xLayerTestnet.id;
+  const isCorrectNetwork = isPublishPage
+    ? isMainnetChainId(chainId)
+    : isSupportedChainId(chainId);
+
+  const activeChain = isPublishPage
+    ? (isMainnetChainId(chainId)
+        ? xLayerMainnet
+        : (chainId ? supportedChains.find((c) => c.id === chainId) : null) ?? xLayerMainnet)
+    : ((chainId ? supportedChains.find((c) => c.id === chainId) : null) ?? targetChain);
+
+  const displayTargetChain = isPublishPage ? xLayerMainnet : publicTargetChain;
 
   return (
     <>
@@ -107,10 +130,10 @@ export function Header() {
                   <div
                     className="sig-network-badge sig-network-badge-active"
                     role="status"
-                    aria-label={`Connected to ${xLayerTestnet.name}`}
+                    aria-label={`Connected to ${activeChain.name}`}
                   >
                     <span className="dot dot-active" aria-hidden="true" />
-                    {xLayerTestnet.name}
+                    {activeChain.id === hardhatLocal.id ? `${activeChain.name} (Dev)` : activeChain.name}
                   </div>
                 ) : (
                   <div
@@ -126,10 +149,10 @@ export function Header() {
                 <div
                   className="sig-network-badge sig-network-badge-target"
                   role="status"
-                  aria-label={`Target network: ${xLayerTestnet.name}`}
+                  aria-label={`Target network: ${displayTargetChain.name}`}
                 >
                   <span className="dot dot-target" aria-hidden="true" />
-                  {xLayerTestnet.name}
+                  {displayTargetChain.name}
                 </div>
               )
             ) : (
@@ -231,9 +254,15 @@ export function Header() {
 
             <div className="sig-mobile-drawer-footer">
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.75rem" }}>
-                <span style={{ fontSize: "0.75rem", color: "var(--sig-text-slate)" }}>Target Network</span>
+                <span style={{ fontSize: "0.75rem", color: "var(--sig-text-slate)" }}>
+                  {isConnected ? "Connected Network" : "Target Network"}
+                </span>
                 <span className="sig-badge sig-badge-mint">
-                  {xLayerTestnet.name}
+                  {isConnected && activeChain
+                    ? activeChain.id === hardhatLocal.id
+                      ? `${activeChain.name} (Dev)`
+                      : activeChain.name
+                    : publicTargetChain.name}
                 </span>
               </div>
 

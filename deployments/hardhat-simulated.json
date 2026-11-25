@@ -1,0 +1,14 @@
+{
+  "network": "hardhat-simulated",
+  "chainId": 31337,
+  "factoryAddress": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
+  "implementationAddress": "0xCafac3dD18aC6c6e92c921884f9E4176737C052c",
+  "deployerAddress": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+  "transactionHash": "0xdd96a43ebafd8b94a4571bcb761be3cd98362d9d56286762565c682d2bef5f48",
+  "gasUsed": "2122533",
+  "blockNumber": 2,
+  "timestamp": 1795610345,
+  "deployedAt": "2026-11-25T12:40:52.165Z",
+  "gitCheckpoint": "4848b36aeb8ca323ec4ae245b7e52472fefbc475",
+  "notes": "Simulated local deployment for verification and testing"
+}

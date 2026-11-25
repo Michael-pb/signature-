@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useConnect } from "wagmi";
+import { usePathname } from "next/navigation";
+import { useConnect, type Connector } from "wagmi";
 
-import { xLayerTestnet } from "../../lib/xlayer-testnet";
+import { targetChain, isSupportedChainId } from "../../lib/xlayer-testnet";
 
 interface WalletModalProps {
   isOpen: boolean;
@@ -21,13 +22,16 @@ interface WalletModalProps {
  * - Displays authentic provider icons and names.
  * - Supports keyboard navigation (Escape to close, focus trap).
  * - Provides actionable installation guidance when no wallet is detected.
+ * - Respects viewport height with independent scrollable body and clean body lock.
  */
 export function WalletModal({ isOpen, onClose }: WalletModalProps) {
+  const pathname = usePathname();
+  const isPublishRoute = pathname === "/tapeout-publish";
   const { connect, connectors, isPending, error, reset } = useConnect();
   const modalRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
-  // Focus management & Escape key listener
+  // Focus management, Escape key listener & body scroll lock
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape" && isOpen) {
@@ -36,19 +40,19 @@ export function WalletModal({ isOpen, onClose }: WalletModalProps) {
     }
 
     if (isOpen) {
+      const originalOverflow = document.body.style.overflow;
       document.body.style.overflow = "hidden";
       document.addEventListener("keydown", handleKeyDown);
       // Focus close button on mount
       setTimeout(() => closeBtnRef.current?.focus(), 50);
+
+      return () => {
+        document.body.style.overflow = originalOverflow;
+        document.removeEventListener("keydown", handleKeyDown);
+      };
     } else {
-      document.body.style.overflow = "";
       reset(); // Reset connection error on close
     }
-
-    return () => {
-      document.body.style.overflow = "";
-      document.removeEventListener("keydown", handleKeyDown);
-    };
   }, [isOpen, onClose, reset]);
 
   if (!isOpen) return null;
@@ -60,6 +64,31 @@ export function WalletModal({ isOpen, onClose }: WalletModalProps) {
   const uniqueConnectors = Array.from(
     new Map(connectors.map((c) => [c.uid, c])).values()
   );
+
+  const handleConnect = async (connector: Connector) => {
+    // Milestone 6.4.5.2 (M2): When on /tapeout-publish, target Mainnet (Chain ID 196)
+    let connectChainId: number = isPublishRoute ? 196 : targetChain.id;
+    try {
+      if (typeof connector.getChainId === "function") {
+        const currentId = await connector.getChainId();
+        if (
+          currentId &&
+          (isSupportedChainId(currentId) || (isPublishRoute && currentId === 196))
+        ) {
+          connectChainId = currentId;
+        }
+      }
+    } catch {
+      // Fallback to connectChainId
+    }
+
+    connect(
+      { connector, chainId: connectChainId },
+      {
+        onSuccess: () => onClose(),
+      }
+    );
+  };
 
   return (
     <div
@@ -86,7 +115,7 @@ export function WalletModal({ isOpen, onClose }: WalletModalProps) {
               Connect Wallet
             </h2>
             <p className="sig-modal-subtitle">
-              Select an installed provider to interact on {xLayerTestnet.name}
+              Select an installed provider to interact on {isPublishRoute ? "X Layer Mainnet" : targetChain.name}
             </p>
           </div>
           <button
@@ -131,14 +160,7 @@ export function WalletModal({ isOpen, onClose }: WalletModalProps) {
                     type="button"
                     className="sig-wallet-item"
                     disabled={isPending}
-                    onClick={() => {
-                      connect(
-                        { connector, chainId: xLayerTestnet.id },
-                        {
-                          onSuccess: () => onClose(),
-                        }
-                      );
-                    }}
+                    onClick={() => handleConnect(connector)}
                   >
                     <div className="sig-wallet-item-left">
                       {connector.icon ? (
@@ -230,7 +252,7 @@ export function WalletModal({ isOpen, onClose }: WalletModalProps) {
         {/* Modal Footer */}
         <div className="sig-modal-footer">
           <div className="sig-modal-footer-info">
-            <span className="sig-mono">Target Chain: {xLayerTestnet.name} ({xLayerTestnet.id})</span>
+            <span className="sig-mono">Target Chain: {targetChain.name} ({targetChain.id})</span>
             <span className="sig-modal-footer-sub">Non-custodial connection · No keys stored</span>
           </div>
         </div>

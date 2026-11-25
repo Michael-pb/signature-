@@ -1,4 +1,4 @@
-import { defineChain } from "viem";
+import { defineChain, type Chain } from "viem";
 
 /**
  * X Layer testnet as published by OKX.
@@ -34,3 +34,51 @@ export const xLayerTestnet = defineChain({
   },
   testnet: true,
 });
+
+/**
+ * Local Hardhat development network (Chain ID 31337).
+ * Allows safe local integration testing with a running Hardhat node.
+ * Active in the frontend only when NEXT_PUBLIC_ENABLE_LOCAL_NETWORK="true" or NEXT_PUBLIC_CHAIN_ID="31337".
+ */
+export const hardhatLocal = defineChain({
+  id: 31337,
+  name: "Hardhat Local",
+  nativeCurrency: {
+    decimals: 18,
+    name: "OKB",
+    symbol: "OKB",
+  },
+  rpcUrls: {
+    default: {
+      http: ["http://127.0.0.1:8545"],
+    },
+  },
+  testnet: true,
+});
+
+export const isLocalNetworkEnabled: boolean =
+  process.env.NEXT_PUBLIC_ENABLE_LOCAL_NETWORK === "true" ||
+  process.env.NEXT_PUBLIC_CHAIN_ID === "31337";
+
+/**
+ * Public target network: ALWAYS X Layer Testnet (1952).
+ * Ensures public-facing UI indicators, wallet connection metadata, and
+ * external connectors strictly use HTTPS RPC endpoints.
+ */
+export const publicTargetChain: Chain = xLayerTestnet;
+export const publicChains = [xLayerTestnet] as const;
+
+/**
+ * Primary target chain for backward compatibility.
+ * Always resolves to X Layer Testnet (1952) rather than local dev network.
+ */
+export const targetChain: Chain = xLayerTestnet;
+
+export const supportedChains = (
+  isLocalNetworkEnabled ? [xLayerTestnet, hardhatLocal] : [xLayerTestnet]
+) as readonly [Chain, ...Chain[]];
+
+export function isSupportedChainId(chainId?: number): boolean {
+  if (!chainId) return false;
+  return supportedChains.some((c) => c.id === chainId);
+}

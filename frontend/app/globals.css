@@ -1715,11 +1715,16 @@ section[id] {
   align-items: center;
   justify-content: center;
   padding: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .sig-modal-card {
   width: 100%;
   max-width: 460px;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
   background: var(--sig-surface-popover);
   border: 1px solid var(--sig-border);
   border-radius: var(--sig-radius-xl);
@@ -1735,6 +1740,7 @@ section[id] {
   align-items: flex-start;
   padding: 1.5rem 1.5rem 1rem;
   border-bottom: 1px solid var(--sig-border-subtle);
+  flex-shrink: 0;
 }
 
 .sig-modal-title {
@@ -1760,6 +1766,7 @@ section[id] {
   color: var(--sig-text-muted);
   cursor: pointer;
   transition: all var(--sig-transition-fast);
+  flex-shrink: 0;
 }
 
 .sig-modal-close:hover {
@@ -1775,12 +1782,35 @@ section[id] {
   background: rgba(248, 113, 113, 0.1);
   border-bottom: 1px solid rgba(248, 113, 113, 0.25);
   color: var(--sig-claimable);
+  flex-shrink: 0;
 }
 
 .sig-modal-body {
   padding: 1.25rem 1.5rem;
-  max-height: 60vh;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sig-border) transparent;
+}
+
+.sig-modal-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sig-modal-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sig-modal-body::-webkit-scrollbar-thumb {
+  background: var(--sig-border);
+  border-radius: 3px;
+}
+
+.sig-modal-body::-webkit-scrollbar-thumb:hover {
+  background: var(--sig-border-active);
 }
 
 .sig-wallet-list {
@@ -1934,6 +1964,7 @@ section[id] {
   background: var(--sig-surface);
   border-top: 1px solid var(--sig-border-subtle);
   font-size: 0.75rem;
+  flex-shrink: 0;
 }
 
 .sig-modal-footer-info {
@@ -1946,6 +1977,679 @@ section[id] {
 .sig-modal-footer-sub {
   font-size: 0.6875rem;
   color: var(--sig-text-slate);
+}
+
+/* ── Vault Dashboard Controls & List ─────────────────────────────────── */
+.sig-dashboard-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.sig-vaults-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.sig-vaults-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.25rem;
+}
+
+.sig-vaults-count-badge {
+  font-family: var(--sig-font-mono);
+  font-size: 0.8125rem;
+  color: var(--sig-mint);
+  font-weight: 600;
+}
+
+.sig-vault-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+}
+
+@media (min-width: 900px) {
+  .sig-vault-list {
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  }
+}
+
+/* ── Vault Card Component ────────────────────────────────────────────── */
+.sig-vault-card {
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border);
+  border-radius: var(--sig-radius-lg);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  transition: border-color var(--sig-transition), box-shadow var(--sig-transition);
+}
+
+.sig-vault-card:hover {
+  border-color: rgba(207, 247, 212, 0.2);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+}
+
+.sig-vault-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--sig-border-subtle);
+}
+
+.sig-vault-id-col {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.sig-vault-tag {
+  font-family: var(--sig-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--sig-text-slate);
+}
+
+.sig-vault-address-link {
+  font-size: 0.8125rem;
+  color: var(--sig-mint);
+  text-decoration: none;
+  transition: color var(--sig-transition-fast);
+}
+
+.sig-vault-address-link:hover {
+  color: var(--sig-mint-hover);
+  text-decoration: underline;
+}
+
+.sig-vault-status-wrap {
+  display: flex;
+  align-items: center;
+}
+
+.sig-badge-active {
+  background: var(--sig-active-bg);
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  color: var(--sig-active);
+}
+
+.sig-badge-grace {
+  background: var(--sig-grace-bg);
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  color: var(--sig-grace);
+}
+
+.sig-badge-claimable {
+  background: var(--sig-claimable-bg);
+  border: 1px solid rgba(248, 113, 113, 0.25);
+  color: var(--sig-claimable);
+}
+
+.sig-vault-balance-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.sig-vault-balance-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sig-text-slate);
+}
+
+.sig-vault-balance-val {
+  font-family: var(--sig-font-mono);
+  font-size: 1.625rem;
+  font-weight: 700;
+  color: var(--sig-text);
+  letter-spacing: -0.02em;
+}
+
+.sig-vault-countdown-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: var(--sig-radius-sm);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.sig-vault-metrics-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--sig-border-subtle);
+  border-bottom: 1px solid var(--sig-border-subtle);
+}
+
+@media (max-width: 480px) {
+  .sig-vault-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sig-vault-metric-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.sig-metric-label {
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sig-text-slate);
+}
+
+.sig-metric-value {
+  font-size: 0.8125rem;
+  color: var(--sig-text);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sig-role-tag {
+  font-size: 0.625rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+  background: var(--sig-mint-muted);
+  border: 1px solid rgba(207, 247, 212, 0.2);
+  color: var(--sig-mint);
+  font-weight: 600;
+}
+
+.sig-vault-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+}
+
+.sig-btn-claim {
+  background: var(--sig-claimable);
+  color: #0B0F12;
+  font-weight: 600;
+  border: 1px solid var(--sig-claimable);
+}
+
+.sig-btn-claim:hover:not(:disabled) {
+  background: #ef4444;
+  border-color: #ef4444;
+}
+
+.sig-btn-active {
+  border-color: var(--sig-mint) !important;
+  color: var(--sig-mint) !important;
+}
+
+.sig-observer-note {
+  font-size: 0.75rem;
+  color: var(--sig-text-slate);
+  font-style: italic;
+}
+
+/* ── TapeOut Verifier Observer Box ──────────────────────────────────── */
+.sig-vault-verifier-box {
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border);
+  border-radius: var(--sig-radius);
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  font-size: 0.8125rem;
+}
+
+.sig-vault-verifier-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.sig-vault-verifier-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.sig-vault-verifier-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--sig-text);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.sig-vault-verifier-sub {
+  font-size: 0.6875rem;
+  color: var(--sig-text-slate);
+  font-family: var(--sig-font-mono);
+}
+
+.sig-verifier-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.sig-verifier-verified {
+  background: rgba(207, 247, 212, 0.08);
+  border: 1px solid rgba(207, 247, 212, 0.25);
+  color: var(--sig-mint);
+}
+
+.sig-verifier-pending_publication {
+  background: rgba(138, 153, 168, 0.08);
+  border: 1px solid rgba(138, 153, 168, 0.25);
+  color: #A6B5C5;
+}
+
+.sig-verifier-desynchronized {
+  background: rgba(252, 211, 77, 0.08);
+  border: 1px solid rgba(252, 211, 77, 0.3);
+  color: var(--sig-grace);
+}
+
+.sig-verifier-tampered_netlist {
+  background: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  color: var(--sig-claimable);
+}
+
+.sig-verifier-invalid_output {
+  background: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  color: var(--sig-claimable);
+}
+
+.sig-verifier-verifier_offline {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--sig-text-slate);
+}
+
+.verifier-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.verifier-dot-verified {
+  background: var(--sig-mint);
+  box-shadow: 0 0 6px var(--sig-mint);
+}
+
+.verifier-dot-pending_publication {
+  background: #A6B5C5;
+}
+
+.verifier-dot-desynchronized {
+  background: var(--sig-grace);
+  box-shadow: 0 0 6px var(--sig-grace);
+}
+
+.verifier-dot-tampered_netlist,
+.verifier-dot-invalid_output {
+  background: var(--sig-claimable);
+  box-shadow: 0 0 6px var(--sig-claimable);
+}
+
+.verifier-dot-verifier_offline {
+  background: var(--sig-text-slate);
+}
+
+.sig-vault-verifier-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--sig-border-subtle);
+}
+
+.sig-verifier-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.sig-verifier-meta-label {
+  color: var(--sig-text-slate);
+}
+
+.sig-verifier-meta-val {
+  color: var(--sig-text);
+  font-size: 0.75rem;
+}
+
+.sig-verifier-notice {
+  font-size: 0.6875rem;
+  color: var(--sig-text-slate);
+  font-style: italic;
+  margin-top: 0.2rem;
+}
+
+/* ── Inline Action Drawer ────────────────────────────────────────────── */
+.sig-vault-action-drawer {
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border);
+  border-radius: var(--sig-radius);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sig-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sig-drawer-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--sig-text);
+}
+
+.sig-drawer-close {
+  background: transparent;
+  border: none;
+  color: var(--sig-text-slate);
+  font-size: 0.875rem;
+  cursor: pointer;
+  padding: 0.2rem;
+}
+
+.sig-drawer-close:hover {
+  color: var(--sig-text);
+}
+
+.sig-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sig-drawer-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.25rem;
+}
+
+/* ── Card Alerts & Notifications ─────────────────────────────────────── */
+.sig-card-alert {
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--sig-radius-sm);
+  font-size: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  word-break: break-word;
+}
+
+.sig-card-alert-error {
+  background: rgba(248, 113, 113, 0.1);
+  border: 1px solid rgba(248, 113, 113, 0.25);
+  color: var(--sig-claimable);
+}
+
+.sig-card-alert-success {
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  color: var(--sig-active);
+}
+
+.sig-card-alert-pending {
+  background: rgba(207, 247, 212, 0.08);
+  border: 1px solid rgba(207, 247, 212, 0.2);
+  color: var(--sig-mint);
+}
+
+/* ── Form Inputs & Create Vault Modal ────────────────────────────────── */
+.sig-modal-create-card {
+  max-width: 520px;
+  max-height: calc(100dvh - 2rem);
+}
+
+.sig-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.sig-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.sig-form-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--sig-text);
+}
+
+.sig-form-badge {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--sig-text-slate);
+}
+
+.sig-form-val {
+  font-family: var(--sig-font-mono);
+  font-size: 0.8125rem;
+  color: var(--sig-mint);
+}
+
+.sig-form-input {
+  width: 100%;
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border);
+  border-radius: var(--sig-radius-sm);
+  padding: 0.65rem 0.85rem;
+  font-size: 0.875rem;
+  color: var(--sig-text);
+  outline: none;
+  transition: border-color var(--sig-transition-fast), box-shadow var(--sig-transition-fast);
+}
+
+.sig-form-input:focus {
+  border-color: var(--sig-mint);
+  box-shadow: 0 0 0 1px var(--sig-mint-glow);
+}
+
+.sig-form-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sig-form-presets {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.sig-preset-btn {
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border);
+  border-radius: var(--sig-radius-sm);
+  padding: 0.35rem 0.65rem;
+  font-size: 0.75rem;
+  color: var(--sig-text-muted);
+  cursor: pointer;
+  transition: all var(--sig-transition-fast);
+}
+
+.sig-preset-btn:hover:not(:disabled) {
+  border-color: var(--sig-text-slate);
+  color: var(--sig-text);
+}
+
+.sig-preset-active {
+  background: var(--sig-mint-muted) !important;
+  border-color: rgba(207, 247, 212, 0.4) !important;
+  color: var(--sig-mint) !important;
+  font-weight: 600;
+}
+
+.sig-form-help {
+  font-size: 0.6875rem;
+  color: var(--sig-text-slate);
+  line-height: 1.4;
+}
+
+.sig-create-summary {
+  background: var(--sig-surface-raised);
+  border: 1px solid var(--sig-border-subtle);
+  border-radius: var(--sig-radius);
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+}
+
+.sig-summary-title {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.6875rem;
+  color: var(--sig-text-slate);
+  margin-bottom: 0.2rem;
+}
+
+.sig-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--sig-text-muted);
+}
+
+.sig-summary-row span:last-child {
+  color: var(--sig-text);
+  font-weight: 500;
+}
+
+.sig-tx-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--sig-mint-muted);
+  border: 1px solid rgba(207, 247, 212, 0.25);
+  border-radius: var(--sig-radius);
+  font-size: 0.8125rem;
+  color: var(--sig-mint);
+}
+
+.sig-progress-text {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.sig-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.sig-create-success {
+  text-align: center;
+  padding: 1rem 0;
+}
+
+.sig-success-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  background: var(--sig-mint-muted);
+  border: 1px solid rgba(207, 247, 212, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sig-success-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  color: var(--sig-text);
+}
+
+.sig-success-text {
+  font-size: 0.8125rem;
+  color: var(--sig-text-muted);
+  line-height: 1.6;
+  max-width: 420px;
+  margin: 0 auto 1.25rem;
+}
+
+.sig-tx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: var(--sig-radius-sm);
+  background: var(--sig-surface);
+  border: 1px solid var(--sig-border);
+  font-size: 0.75rem;
+  color: var(--sig-text-slate);
+}
+
+.sig-tx-link {
+  color: var(--sig-mint);
+  text-decoration: underline;
+}
+
+.sig-tx-link:hover {
+  color: var(--sig-mint-hover);
+}
+
+.sig-spinner-sm {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(207, 247, 212, 0.2);
+  border-top-color: var(--sig-mint);
+  border-radius: 50%;
+  animation: sig-spin 0.8s linear infinite;
+  flex-shrink: 0;
 }
 
 /* ── Footer ─────────────────────────────────────────────────────────── */

@@ -3,19 +3,19 @@
 // Periods outside the vault's inclusive bounds return 0x00. Values above
 // uint32 are not a circuit result: packInputs rejects them.
 
-export const MIN_INACTIVITY_PERIOD = 600n;
-export const MIN_GRACE_PERIOD = 300n;
-export const MAX_PERIOD = 315_360_000n;
-export const UINT32_MAX = 4_294_967_295n;
+export const MIN_INACTIVITY_PERIOD = BigInt(600);
+export const MIN_GRACE_PERIOD = BigInt(300);
+export const MAX_PERIOD = BigInt(315_360_000);
+export const UINT32_MAX = BigInt(4_294_967_295);
 
 // Section 4 packing witness. check-in deadline is 601 and grace deadline is
 // 901. now is 1_000_000, which is after 901, so the byte is Claimable 0x03.
 // An earlier note that expected Active 0x01 was wrong.
 export const PACKING_WITNESS = {
-  lastCheckIn: 1n,
-  inactivityPeriod: 600n,
-  gracePeriod: 300n,
-  now: 1_000_000n,
+  lastCheckIn: BigInt(1),
+  inactivityPeriod: BigInt(600),
+  gracePeriod: BigInt(300),
+  now: BigInt(1_000_000),
   expected: 0x03,
 } as const;
 
@@ -53,7 +53,7 @@ export function statusByte(
   now: bigint,
 ): number {
   for (const value of [lastCheckIn, inactivityPeriod, gracePeriod, now]) {
-    if (value < 0n || value > UINT32_MAX) {
+    if (value < BigInt(0) || value > UINT32_MAX) {
       throw new Error("value is outside uint32 and must not be truncated");
     }
   }
@@ -79,9 +79,9 @@ function writeUint32(target: Uint8Array, offset: number, value: bigint): void {
 function readUint32(source: Uint8Array, offset: number): bigint {
   return (
     BigInt(source[offset]!) |
-    (BigInt(source[offset + 1]!) << 8n) |
-    (BigInt(source[offset + 2]!) << 16n) |
-    (BigInt(source[offset + 3]!) << 24n)
+    (BigInt(source[offset + 1]!) << BigInt(8)) |
+    (BigInt(source[offset + 2]!) << BigInt(16)) |
+    (BigInt(source[offset + 3]!) << BigInt(24))
   );
 }
 
@@ -93,7 +93,7 @@ export function packInputs(
   now: bigint,
 ): Uint8Array {
   for (const value of [lastCheckIn, inactivityPeriod, gracePeriod, now]) {
-    if (value < 0n || value > UINT32_MAX) {
+    if (value < BigInt(0) || value > UINT32_MAX) {
       throw new Error("value is outside uint32 and must not be truncated");
     }
   }

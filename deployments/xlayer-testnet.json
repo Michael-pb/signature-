@@ -1,0 +1,14 @@
+{
+  "network": "xlayerTestnet",
+  "chainId": 1952,
+  "factoryAddress": "0x848711E2741A3bdBaCd03b8E5b759eD82494b404",
+  "implementationAddress": "0xe7b367D69991d11E8ab0feA7C7C2927C046D123E",
+  "deployerAddress": "0xaba0713b64b288ff167dc10aadb242a25214efab",
+  "transactionHash": "0x616bf1b5d8ac4f3236ba5b26ed9c7fe70cbc044405ac74452a4c8f6a84603b24",
+  "gasUsed": "2122533",
+  "blockNumber": 47154320,
+  "timestamp": 1795613157,
+  "deployedAt": "2026-11-25T13:26:10.355Z",
+  "gitCheckpoint": "4848b36aeb8ca323ec4ae245b7e52472fefbc475",
+  "notes": "Deployed on X Layer Testnet"
+}
