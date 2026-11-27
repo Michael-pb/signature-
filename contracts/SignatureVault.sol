@@ -7,7 +7,8 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 /// @title SignatureVault
 /// @notice One owner's inactivity vault for native OKB. A missed check-in is
 ///         not a finding of death. Deadlines change the status only; funds move
-///         only when the owner or the beneficiary sends a transaction.
+///         only when the owner sends a transaction, or when anyone triggers
+///         automatic delivery to the beneficiary after the grace deadline.
 /// @dev Designed as an OpenZeppelin minimal-proxy clone. The implementation is
 ///      locked in the constructor. A clone is initialized once, and the caller
 ///      of `initialize` becomes the only address allowed to send `fundInitial`.
@@ -39,9 +40,9 @@ contract SignatureVault is Initializable, ReentrancyGuard {
         address indexed previousBeneficiary,
         address indexed newBeneficiary
     );
-    event Claimed(
+    event InheritanceDelivered(
+        address indexed triggeredBy,
         address indexed beneficiary,
-        address indexed recipient,
         uint256 amount
     );
 
@@ -50,7 +51,6 @@ contract SignatureVault is Initializable, ReentrancyGuard {
     error InactivityPeriodOutOfRange(uint256 period);
     error GracePeriodOutOfRange(uint256 period);
     error NotOwner();
-    error NotBeneficiary();
     error NotFactory();
     error NotActive();
     error NotActiveOrGrace();
@@ -59,7 +59,6 @@ contract SignatureVault is Initializable, ReentrancyGuard {
     error EmptyVault();
     error InsufficientBalance(uint256 available, uint256 requested);
     error TransferFailed();
-    error InvalidRecipient();
     error AlreadyFunded();
 
     constructor() {
@@ -158,7 +157,11 @@ contract SignatureVault is Initializable, ReentrancyGuard {
     function setBeneficiary(address newBeneficiary) external nonReentrant {
         if (msg.sender != owner) revert NotOwner();
         if (status() != Status.Active) revert NotActive();
-        if (newBeneficiary == address(0) || newBeneficiary == owner) {
+        if (
+            newBeneficiary == address(0) ||
+            newBeneficiary == owner ||
+            newBeneficiary == address(this)
+        ) {
             revert InvalidBeneficiary();
         }
 
@@ -168,19 +171,22 @@ contract SignatureVault is Initializable, ReentrancyGuard {
         emit BeneficiaryUpdated(previousBeneficiary, newBeneficiary);
     }
 
-    /// @notice Send this clone's full balance to `recipient`. Later forced
-    ///         OKB can be claimed again. There is no admin rescue.
-    function claim(address payable recipient) external nonReentrant {
-        if (msg.sender != beneficiary) revert NotBeneficiary();
+    /// @notice Deliver this clone's full balance to the stored `beneficiary`.
+    ///         Permissionless: anyone (a keeper, the beneficiary, the owner, or
+    ///         any third party) may trigger delivery once the vault is
+    ///         Claimable, but the caller can never choose or redirect the
+    ///         recipient — funds always go to `beneficiary`. The caller pays
+    ///         the gas; the beneficiary pays nothing. Later forced OKB can be
+    ///         delivered again the same way. There is no admin rescue.
+    function executeClaim() external nonReentrant {
         if (status() != Status.Claimable) revert NotClaimable();
-        if (recipient == address(0) || recipient == address(this)) {
-            revert InvalidRecipient();
-        }
 
         uint256 amount = address(this).balance;
         if (amount == 0) revert EmptyVault();
 
-        emit Claimed(beneficiary, recipient, amount);
+        address recipient = beneficiary;
+
+        emit InheritanceDelivered(msg.sender, recipient, amount);
 
         (bool ok, ) = recipient.call{value: amount}("");
         if (!ok) revert TransferFailed();

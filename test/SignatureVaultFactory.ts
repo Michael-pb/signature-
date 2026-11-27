@@ -427,4 +427,32 @@ describe("SignatureVaultFactory", async function () {
       forced,
     );
   });
+
+  it("still creates vaults after the factory is force-funded (7.6G Finding 8 regression)", async function () {
+    const { factory, owner, beneficiary } =
+      await networkHelpers.loadFixture(deployFactory);
+    const ownerAddress = owner.account!.address;
+    const beneficiaryAddress = beneficiary.account!.address;
+
+    // Force 1 OKB into the factory (selfdestruct; the factory has no
+    // receive). The balance invariant in createVault is RELATIVE
+    // (priorBalance = balance - msg.value), so pre-existing forced funds
+    // must not brick vault creation. This locks in the 7.6G correction:
+    // there is no force-funding DoS.
+    await viem.deployContract("ForceFeeder", [factory.address], { value: ONE });
+    assert.equal(await publicClient.getBalance({ address: factory.address }), ONE);
+
+    const hash = await factory.write.createVault(
+      [beneficiaryAddress, 600n, 300n],
+      { value: ONE, account: owner.account },
+    );
+    const receipt = await publicClient.getTransactionReceipt({ hash });
+    assert.equal(receipt.status, "success");
+
+    const vaults = await factory.read.getVaults([ownerAddress]);
+    assert.equal(vaults.length, 1);
+    // The deposit reached the vault; the forced funds remain in the factory.
+    assert.equal(await publicClient.getBalance({ address: vaults[0]! }), ONE);
+    assert.equal(await publicClient.getBalance({ address: factory.address }), ONE);
+  });
 });

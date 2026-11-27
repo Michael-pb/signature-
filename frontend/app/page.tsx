@@ -55,7 +55,7 @@ export default function HomePage() {
               </h1>
 
               <p className="sig-hero-description">
-                SIGNATURE is a check-in vault for digital assets. Check in to stay in control; if your deadlines pass, your designated beneficiary can claim the available balance.
+                SIGNATURE is a check-in vault for digital assets. Check in to stay in control; if your deadlines pass, the available balance is delivered automatically to your designated beneficiary — they never have to submit a claim transaction.
               </p>
 
               <div className="sig-hero-actions">
@@ -180,8 +180,8 @@ export default function HomePage() {
                 <h3 className="sig-card-title">Transaction-Driven Settlement</h3>
               </div>
               <p className="sig-card-body">
-                Funds do not automatically transfer upon grace expiry. The designated beneficiary must submit an on-chain claim transaction.
-                The claim transfers the available native OKB balance, and if forced OKB enters the vault later, subsequent claims may also be executed.
+                Once the grace period expires, delivery is automatic: a keeper service — or anyone — triggers the contract, which always sends the full balance to the stored beneficiary. The triggerer pays the gas; the beneficiary submits no transaction and pays nothing.
+                If forced OKB enters the vault later, it can be delivered the same way. (Vaults created by the legacy v1 factory keep the original manual claim flow and are labeled as such in the dashboard.)
               </p>
             </div>
           </div>

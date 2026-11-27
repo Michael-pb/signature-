@@ -13,8 +13,9 @@ import {
 } from "wagmi";
 
 import { signatureVaultAbi } from "../contracts/abis/signatureVaultAbi";
+import { signatureVaultLegacyAbi } from "../contracts/abis/signatureVaultLegacyAbi";
 import { signatureVaultFactoryAbi } from "../contracts/abis/signatureVaultFactoryAbi";
-import { getFactoryAddress, isFactoryConfiguredForChain } from "../contracts/config";
+import { getCreationFactory, getFactoryAddress, isFactoryConfiguredForChain } from "../contracts/config";
 import { targetChain, isSupportedChainId } from "../xlayer-testnet";
 
 /**
@@ -52,12 +53,21 @@ export interface VaultDetails {
  * - On network without factory (e.g. X Layer Testnet before deployment): disables query gracefully.
  * - Preserves error states without letting 12s background polling overwrite error views with loading spinners.
  */
-export function useOwnerVaults(ownerAddress?: Address) {
+export function useOwnerVaults(
+  ownerAddress?: Address,
+  options?: { factoryAddress?: Address | null }
+) {
   const { address: connectedAddress, chainId } = useAccount();
   const targetAddress = ownerAddress ?? connectedAddress;
   const isCorrectNetwork = isSupportedChainId(chainId);
   const activeChainId = chainId && isSupportedChainId(chainId) ? chainId : targetChain.id;
-  const factoryAddress = getFactoryAddress(activeChainId);
+  // An explicit factoryAddress (e.g. the v2 factory) overrides the default
+  // resolution; an explicit null means "no factory" and disables the query
+  // instead of falling back to the legacy factory.
+  const factoryAddress =
+    options?.factoryAddress !== undefined
+      ? (options.factoryAddress ?? undefined)
+      : getFactoryAddress(activeChainId);
   const isFactoryReady = factoryAddress !== undefined;
 
   const {
@@ -223,6 +233,11 @@ export function useVaultTransactions() {
 
   /**
    * Create a new contingency vault via SignatureVaultFactory.createVault.
+   *
+   * 7.6G Finding 3: creation targets the v2 (automatic-delivery) factory
+   * whenever one is configured for the active chain, and falls back to the
+   * legacy v1 factory only when it is not. The resolved mode is returned
+   * alongside the hash so the UI can label the new vault correctly.
    */
   const createVault = async (
     beneficiary: Address,
@@ -230,10 +245,11 @@ export function useVaultTransactions() {
     gracePeriodSeconds: bigint,
     initialDepositOkb?: string
   ) => {
-    const factoryAddress = getFactoryAddress(activeChainId);
-    if (!factoryAddress) {
+    const creation = getCreationFactory(activeChainId);
+    if (!creation) {
       throw new Error(`Factory contract address is not configured for network ${activeChainId}.`);
     }
+    const factoryAddress = creation.address;
     reset();
 
     const value = initialDepositOkb && parseFloat(initialDepositOkb) > 0
@@ -250,7 +266,7 @@ export function useVaultTransactions() {
         chainId: activeChainId,
       });
       setTxHash(hash);
-      return hash;
+      return { hash, mode: creation.mode };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to submit createVault transaction";
       setActionError(msg);
@@ -356,13 +372,40 @@ export function useVaultTransactions() {
   };
 
   /**
-   * Beneficiary claims full vault balance (Claimable state only).
+   * Trigger automatic delivery of the full vault balance to the stored
+   * beneficiary (v2 vaults, Claimable state only). Permissionless: any
+   * connected wallet may call it. The caller pays the gas; the contract —
+   * never the caller — chooses the recipient, and the beneficiary submits
+   * no transaction.
    */
-  const claim = async (vaultAddress: Address, recipient: Address) => {
+  const executeClaim = async (vaultAddress: Address) => {
     reset();
     try {
       const hash = await writeContractAsync({
         abi: signatureVaultAbi,
+        address: vaultAddress,
+        functionName: "executeClaim",
+        chainId: activeChainId,
+      });
+      setTxHash(hash);
+      return hash;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to trigger delivery";
+      setActionError(msg);
+      throw err;
+    }
+  };
+
+  /**
+   * LEGACY v1 only: beneficiary claims to a chosen recipient via the old
+   * claim(recipient) function. Kept solely so vaults created by the v1
+   * factory remain operable; v2 vaults have no recipient-selectable path.
+   */
+  const claimLegacy = async (vaultAddress: Address, recipient: Address) => {
+    reset();
+    try {
+      const hash = await writeContractAsync({
+        abi: signatureVaultLegacyAbi,
         address: vaultAddress,
         functionName: "claim",
         args: [recipient],
@@ -388,7 +431,8 @@ export function useVaultTransactions() {
     deposit,
     withdraw,
     setBeneficiary,
-    claim,
+    executeClaim,
+    claimLegacy,
     reset,
   };
 }

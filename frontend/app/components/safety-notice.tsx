@@ -24,8 +24,13 @@ export function SafetyNotice() {
         <p className="sig-safety-text">
           SIGNATURE is an inactivity-based contingency mechanism, not a biological death detector.
           A missed check-in means only that the vault owner did not confirm on-chain activity within the configured period.
-          After the subsequent grace period elapses, the designated beneficiary must actively submit a transaction to claim the available vault balance.
+          After the subsequent grace period elapses, the available vault balance is delivered automatically to the designated beneficiary — the beneficiary does not submit a transaction or pay gas.
           This automated timeout does not determine whether the owner is alive or deceased, and does not constitute a legal finding of death.
+        </p>
+        <p className="sig-safety-text">
+          Delivery always goes to the exact beneficiary address stored in the vault. That address can be
+          changed only while the vault is Active, and it must be able to receive OKB — if the stored
+          beneficiary cannot receive funds, the vault balance cannot be recovered or redirected.
         </p>
       </div>
     </aside>

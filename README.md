@@ -2,18 +2,19 @@
 
 Inactivity-based digital inheritance vault built on X Layer with TapeOut ecosystem integration.
 
-SIGNATURE is a contingency vault. The owner checks in to show they are still active. If they miss the configured check-in and the grace period then ends, the designated beneficiary can claim the deposited assets.
+SIGNATURE is a contingency vault. The owner checks in to show they are still active. If they miss the configured check-in and the grace period then ends, the deposited assets are delivered automatically to the designated beneficiary: anyone (normally a keeper service) can trigger the delivery, the contract always pays the stored beneficiary, and the beneficiary never has to submit a transaction. Vaults created by the original v1 factory keep the earlier manual claim flow and are labeled "Legacy v1" in the dashboard.
+
+**Fixed-beneficiary risk (v2):** delivery always goes to the exact beneficiary address stored in the vault. The owner can change it only while the vault is Active, and the address must be able to receive OKB. If the stored beneficiary cannot receive funds (for example a contract wallet that rejects native transfers, or a lost key) and the vault has left the Active state, the balance cannot be recovered or redirected — there is no admin rescue.
 
 **Inactivity is not proof of death.** A missed check-in is not evidence that the owner has died, and it is not a legal finding of death.
-
-This branch (`setup/toolchain`) is the development setup only. It does not contain the vault, it does not deploy anything, and it does not call TapeOut.
 
 ## What is included
 
 - Hardhat 3, Solidity 0.8.34, OpenZeppelin Contracts 5, and TypeScript
-- `contracts/ToolchainProbe.sol` — a throwaway contract that stores a string. It is not the vault and it holds no funds
-- Solidity and TypeScript tests for that probe
-- A Next.js frontend shell in `frontend/`
+- `contracts/SignatureVault.sol` — the vault (lifecycle, deposit/withdraw, check-in, beneficiary update, permissionless `executeClaim()` delivery) plus `SignatureVaultFactory.sol` (EIP-1167 clone factory)
+- `keeper/` — an unprivileged keeper service that watches for Claimable vaults and triggers delivery (local simulation verified; see `keeper/keeper.ts`)
+- Solidity and TypeScript tests for the vault, factory, lifecycle, keeper drills, and TapeOut verifier
+- A Next.js frontend in `frontend/` with v1/v2 vault labeling and a manual vault-address lookup
 - wagmi and viem pointed only at X Layer testnet
 
 ## X Layer testnet
@@ -66,6 +67,6 @@ npm run build
 - Do not send a TapeOut transaction until that work is approved.
 - `.env` files are gitignored. None are required for this milestone.
 
-## What is not here yet
+## Current status
 
-The vault itself: creating a vault, naming a beneficiary, depositing OKB, check-in, grace period, recovery, and claim. Those wait for the next approved milestone.
+The vault, keeper, and frontend are implemented and verified locally (Hardhat suite and frontend tests green; see `HANDOVER.md` §7 for milestone detail). The automatic-delivery v2 implementation and factory have **not** been deployed to X Layer Testnet yet — that step requires explicit owner authorization. The deployed testnet factory and vault are legacy v1 and remain untouched.

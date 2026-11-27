@@ -29,7 +29,7 @@ const LIFECYCLE_STEPS: Step[] = [
       "Owner deliberately deposits native OKB to fund the vault.",
     ],
     ownerStatus: "Full administrative control; parameters locked upon deployment.",
-    beneficiaryStatus: "Designated recipient; zero control and zero claim authority.",
+    beneficiaryStatus: "Designated recipient; receives funds automatically when the vault becomes Claimable.",
     trigger: "Factory vault deployment + initial funding transaction.",
   },
   {
@@ -43,10 +43,10 @@ const LIFECYCLE_STEPS: Step[] = [
       "Owner calls checkIn() periodically to reset the inactivity deadline.",
       "Depositing native OKB or withdrawing funds also refreshes the heartbeat timer.",
       "Owner can change the designated beneficiary at any time while in Active state.",
-      "Beneficiary claims are strictly locked and rejected by the smart contract.",
+      "Delivery is strictly locked and rejected by the smart contract.",
     ],
     ownerStatus: "Full control: check in, deposit, withdraw, or update beneficiary.",
-    beneficiaryStatus: "Inactive spectator; claims strictly locked.",
+    beneficiaryStatus: "Inactive spectator; delivery strictly locked.",
     trigger: "Continuous routine owner confirmation before deadline elapses.",
   },
   {
@@ -60,10 +60,10 @@ const LIFECYCLE_STEPS: Step[] = [
       "Smart contract automatically evaluates timestamp > lastActivity + inactivityPeriod.",
       "Beneficiary changes are locked to prevent arbitrary alterations during warning.",
       "Owner recovery is protected: owner can still call checkIn(), deposit, or withdraw to restore Active status.",
-      "Beneficiary claims remain locked until the entire grace period has elapsed.",
+      "Delivery remains locked until the entire grace period has elapsed.",
     ],
     ownerStatus: "Recovery window: check-in, deposit, or withdrawal restores Active state.",
-    beneficiaryStatus: "Claims locked; beneficiary address is immutably protected.",
+    beneficiaryStatus: "Delivery locked; beneficiary address is immutably protected.",
     trigger: "Block timestamp exceeds inactivity threshold without owner action.",
   },
   {
@@ -72,16 +72,16 @@ const LIFECYCLE_STEPS: Step[] = [
     badgeClass: "sig-badge-claimable",
     title: "Contingency Settlement",
     summary:
-      "Activated once the grace period expires without owner intervention. The designated beneficiary must actively submit a claim transaction to receive the available balance.",
+      "Activated once the grace period expires without owner intervention. Delivery is then automatic: anyone may trigger it, and the contract sends the full balance directly to the stored beneficiary.",
     rules: [
       "Occurs only when block timestamp exceeds grace deadline.",
-      "Funds DO NOT automatically transfer; beneficiary must execute claim(recipient).",
-      "Beneficiary transfers the available vault balance to their chosen recipient address.",
-      "If additional or forced OKB enters the vault later, it can also be claimed.",
+      "A keeper service (or anyone) calls the permissionless executeClaim() — no recipient can be chosen or redirected.",
+      "The contract always transfers the available balance to the stored beneficiary; the caller only pays gas.",
+      "The beneficiary submits no transaction. If additional or forced OKB enters the vault later, it can be delivered the same way.",
     ],
     ownerStatus: "Vault control disabled; owner funding actions rejected.",
-    beneficiaryStatus: "Authorized to execute claim transaction for available vault balance.",
-    trigger: "Grace period expiration + active beneficiary claim transaction.",
+    beneficiaryStatus: "Receives the full vault balance automatically; no claim transaction needed.",
+    trigger: "Grace period expiration + permissionless delivery trigger (keeper or anyone).",
   },
 ];
 

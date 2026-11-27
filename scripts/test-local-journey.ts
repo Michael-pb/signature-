@@ -1,13 +1,16 @@
 import { createPublicClient, createWalletClient, http, parseEther, formatEther } from "viem";
 import { hardhat } from "viem/chains";
-import { signatureVaultFactoryAbi } from "../frontend/lib/contracts/abis/signatureVaultFactoryAbi";
-import { signatureVaultAbi } from "../frontend/lib/contracts/abis/signatureVaultAbi";
+import { signatureVaultFactoryAbi } from "../frontend/lib/contracts/abis/signatureVaultFactoryAbi.ts";
+import { signatureVaultAbi } from "../frontend/lib/contracts/abis/signatureVaultAbi.ts";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Since Milestone 7.6E the imported frontend ABI is the v2 ABI: it carries
+// executeClaim() and no claim(recipient). All calls in this script use it.
 
 async function main() {
   console.log("============================================================");
@@ -33,7 +36,9 @@ async function main() {
   const ownerAddress = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266" as const;
   const initialBeneficiary = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as const;
   const updatedBeneficiary = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC" as const;
-  const finalRecipient = "0x90F79bf6EB2c4f870365E785982E1f101E93b906" as const;
+  // Unprivileged keeper account (Hardhat #3): it may trigger delivery but
+  // can never choose the recipient — the contract pays the beneficiary.
+  const keeperAddress = "0x90F79bf6EB2c4f870365E785982E1f101E93b906" as const;
 
   const ownerWallet = createWalletClient({
     account: ownerAddress,
@@ -41,8 +46,8 @@ async function main() {
     transport: http(rpcUrl),
   });
 
-  const updatedBeneficiaryWallet = createWalletClient({
-    account: updatedBeneficiary,
+  const keeperWallet = createWalletClient({
+    account: keeperAddress,
     chain: hardhat,
     transport: http(rpcUrl),
   });
@@ -199,26 +204,27 @@ async function main() {
   });
   console.log(`EVM time advanced past Grace deadline. Status is now: ${statusClaimable} (2 = Claimable)`);
 
-  console.log("\n--- Step 14: Beneficiary Executes Claim to Selected Recipient ---");
-  const recipientBalanceBefore = await publicClient.getBalance({ address: finalRecipient });
+  console.log("\n--- Step 14: Keeper Triggers Automatic Delivery to the Stored Beneficiary ---");
+  const beneficiaryBalanceBefore = await publicClient.getBalance({ address: updatedBeneficiary });
   const vaultBalanceBeforeClaim = await publicClient.getBalance({ address: vaultAddress });
-  console.log(`Vault Balance to claim: ${formatEther(vaultBalanceBeforeClaim)} OKB`);
-  console.log(`Recipient Balance before: ${formatEther(recipientBalanceBefore)} OKB`);
+  console.log(`Vault Balance to deliver: ${formatEther(vaultBalanceBeforeClaim)} OKB`);
+  console.log(`Beneficiary Balance before: ${formatEther(beneficiaryBalanceBefore)} OKB`);
 
-  const claimTx = await updatedBeneficiaryWallet.writeContract({
+  // Permissionless trigger: the keeper supplies no recipient; the contract
+  // pays the stored beneficiary (updatedBeneficiary) directly.
+  const claimTx = await keeperWallet.writeContract({
     address: vaultAddress,
     abi: signatureVaultAbi,
-    functionName: "claim",
-    args: [finalRecipient],
+    functionName: "executeClaim",
   });
   const claimReceipt = await publicClient.waitForTransactionReceipt({ hash: claimTx });
-  console.log(`Claim transaction confirmed in block ${claimReceipt.blockNumber}: ${claimTx}`);
+  console.log(`Delivery transaction confirmed in block ${claimReceipt.blockNumber}: ${claimTx}`);
 
   const vaultBalanceAfterClaim = await publicClient.getBalance({ address: vaultAddress });
-  const recipientBalanceAfter = await publicClient.getBalance({ address: finalRecipient });
-  console.log(`Vault Balance after claim: ${formatEther(vaultBalanceAfterClaim)} OKB (Expected: 0)`);
-  console.log(`Recipient Balance after claim: ${formatEther(recipientBalanceAfter)} OKB`);
-  console.log(`Net transferred to recipient: ${formatEther(recipientBalanceAfter - recipientBalanceBefore)} OKB`);
+  const beneficiaryBalanceAfter = await publicClient.getBalance({ address: updatedBeneficiary });
+  console.log(`Vault Balance after delivery: ${formatEther(vaultBalanceAfterClaim)} OKB (Expected: 0)`);
+  console.log(`Beneficiary Balance after delivery: ${formatEther(beneficiaryBalanceAfter)} OKB`);
+  console.log(`Net transferred to beneficiary: ${formatEther(beneficiaryBalanceAfter - beneficiaryBalanceBefore)} OKB`);
 
   // Now create a fresh active vault for the dashboard visual inspection
   console.log("\n--- Deploying a Persistent Active Vault for Dashboard Visual Verification ---");

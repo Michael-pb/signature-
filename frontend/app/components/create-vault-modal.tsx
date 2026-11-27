@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import type { Address } from "viem";
 import { isAddress } from "viem";
-import { useAccount } from "wagmi";
+import { useAccount, useChainId } from "wagmi";
 
 import { useVaultTransactions } from "../../lib/hooks/use-vault-contract";
 import { formatDuration, shortenAddress } from "../../lib/utils";
 import { xLayerTestnet } from "../../lib/xlayer-testnet";
-import { VAULT_CONSTANTS } from "../../lib/contracts/config";
+import { VAULT_CONSTANTS, getCreationFactory, type VaultDeliveryMode } from "../../lib/contracts/config";
 
 interface CreateVaultModalProps {
   isOpen: boolean;
@@ -54,6 +54,14 @@ export function CreateVaultModal({ isOpen, onClose, onVaultCreated }: CreateVaul
   const [customGraceHours, setCustomGraceHours] = useState("");
   const [initialDeposit, setInitialDeposit] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [createdMode, setCreatedMode] = useState<VaultDeliveryMode | null>(null);
+
+  // 7.6G Finding 3: label the kind of vault that will be created. When a v2
+  // factory is configured, creation produces an automatic-delivery vault;
+  // otherwise it produces a legacy v1 (manual claim) vault.
+  const walletChainId = useChainId();
+  const creationChainId = walletChainId === 31337 || walletChainId === 1952 ? walletChainId : xLayerTestnet.id;
+  const creationMode: VaultDeliveryMode = getCreationFactory(creationChainId)?.mode ?? "legacy";
 
   // Reset state & manage body scroll lock when opening/closing
   useEffect(() => {
@@ -146,12 +154,13 @@ export function CreateVaultModal({ isOpen, onClose, onVaultCreated }: CreateVaul
     }
 
     try {
-      await createVault(
+      const result = await createVault(
         trimmedBeneficiary as Address,
         inactivityPeriod,
         gracePeriod,
         initialDeposit.trim() || undefined
       );
+      setCreatedMode(result.mode);
     } catch {
       // Error handled by useVaultTransactions state
     }
@@ -222,7 +231,12 @@ export function CreateVaultModal({ isOpen, onClose, onVaultCreated }: CreateVaul
               </div>
               <h4 className="sig-success-title">Contingency Vault Created</h4>
               <p className="sig-success-text">
-                Your vault clone has been initialized on X Layer Testnet. The inactivity timer is active and counting from the creation timestamp.
+                Your vault clone has been initialized on X Layer Testnet. The inactivity timer is active and counting from the creation timestamp.{" "}
+                {createdMode === "automatic"
+                  ? "This is an automatic-delivery (v2) vault: after the grace period, delivery to your beneficiary can be triggered by anyone."
+                  : createdMode === "legacy"
+                    ? "This is a legacy (v1) vault: after the grace period, your beneficiary claims manually."
+                    : ""}
               </p>
 
               {txHash && (
@@ -276,7 +290,12 @@ export function CreateVaultModal({ isOpen, onClose, onVaultCreated }: CreateVaul
                   required
                 />
                 <span className="sig-form-help">
-                  The sole wallet authorized to claim funds once the inactivity and grace periods elapse.
+                  The wallet that will automatically receive the vault balance once the inactivity and grace periods elapse. Anyone can trigger the delivery; the funds always go to this wallet, and it never has to submit a transaction.
+                </span>
+                <span className="sig-form-help" role="note">
+                  <strong>Important:</strong> delivery always goes to this exact address. It can be
+                  changed only while the vault is Active, and the address must be able to receive
+                  OKB — if it cannot receive funds, the vault balance cannot be recovered.
                 </span>
               </div>
 
@@ -418,7 +437,17 @@ export function CreateVaultModal({ isOpen, onClose, onVaultCreated }: CreateVaul
                   <span>Initial Funding:</span>
                   <span>{initialDeposit && parseFloat(initialDeposit) > 0 ? `${initialDeposit} OKB` : "0 OKB"}</span>
                 </div>
+                <div className="sig-summary-row">
+                  <span>Vault Type:</span>
+                  <span>{creationMode === "automatic" ? "Automatic Delivery (v2)" : "Legacy (v1) — Manual Claim"}</span>
+                </div>
               </div>
+
+              <p className="sig-form-help" role="note">
+                {creationMode === "automatic"
+                  ? "This creates an automatic-delivery (v2) vault: once the grace period elapses, anyone can trigger delivery of the full balance to the beneficiary — the beneficiary never submits a transaction."
+                  : "This creates a legacy (v1) vault: after the grace period, the beneficiary claims manually and chooses the receiving address at claim time."}
+              </p>
 
               {/* Transaction Progress Feedback */}
               {isSubmitting && (

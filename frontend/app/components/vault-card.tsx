@@ -13,9 +13,16 @@ import { xLayerTestnet } from "../../lib/xlayer-testnet";
 interface VaultCardProps {
   vaultAddress: Address;
   onRefreshNeeded?: () => void;
+  /**
+   * "automatic" (v2, default): permissionless executeClaim() delivery to the
+   * stored beneficiary. "legacy" (v1): the original beneficiary-only manual
+   * claim(recipient) flow, kept for vaults created by the v1 factory.
+   */
+  deliveryMode?: "automatic" | "legacy";
 }
 
-export function VaultCard({ vaultAddress, onRefreshNeeded }: VaultCardProps) {
+export function VaultCard({ vaultAddress, onRefreshNeeded, deliveryMode = "automatic" }: VaultCardProps) {
+  const isLegacy = deliveryMode === "legacy";
   const { address: connectedAddress } = useAccount();
   const vault = useVaultDetails(vaultAddress);
   const verifier = useTapeOutVerifier(vaultAddress);
@@ -24,7 +31,8 @@ export function VaultCard({ vaultAddress, onRefreshNeeded }: VaultCardProps) {
     deposit,
     withdraw,
     setBeneficiary,
-    claim,
+    executeClaim,
+    claimLegacy,
     isWritePending,
     isConfirming,
     isConfirmed,
@@ -109,7 +117,9 @@ export function VaultCard({ vaultAddress, onRefreshNeeded }: VaultCardProps) {
       countdownBadgeClass = "sig-badge-claimable";
     }
   } else if (status === VaultStatus.Claimable) {
-    countdownLabel = "Deadlines elapsed · Available for Beneficiary Claim";
+    countdownLabel = isLegacy
+      ? "Deadlines elapsed · Available for Beneficiary Claim"
+      : "Deadlines elapsed · Ready for automatic delivery to the beneficiary";
     countdownBadgeClass = "sig-badge-claimable";
   }
 
@@ -170,6 +180,7 @@ export function VaultCard({ vaultAddress, onRefreshNeeded }: VaultCardProps) {
     }
   };
 
+  // Legacy v1 only: beneficiary claims to a chosen recipient.
   const handleClaimSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -179,7 +190,19 @@ export function VaultCard({ vaultAddress, onRefreshNeeded }: VaultCardProps) {
       return;
     }
     try {
-      await claim(vaultAddress, recipient as Address);
+      await claimLegacy(vaultAddress, recipient as Address);
+    } catch {
+      // Error in state
+    }
+  };
+
+  // v2: permissionless delivery trigger. No recipient is ever supplied —
+  // the contract pays the stored beneficiary; the caller only pays gas.
+  const handleExecuteClaimSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    try {
+      await executeClaim(vaultAddress);
     } catch {
       // Error in state
     }
@@ -191,6 +214,9 @@ export function VaultCard({ vaultAddress, onRefreshNeeded }: VaultCardProps) {
       <div className="sig-vault-card-header">
         <div className="sig-vault-id-col">
           <span className="sig-vault-tag">Contingency Vault</span>
+          <span className="sig-vault-tag">
+            {isLegacy ? "Legacy v1 · Manual Claim" : "Automatic Delivery · v2"}
+          </span>
           {explorerUrl ? (
             <a
               href={`${explorerUrl}/address/${vaultAddress}`}
@@ -330,7 +356,7 @@ export function VaultCard({ vaultAddress, onRefreshNeeded }: VaultCardProps) {
           </div>
 
           <span className="sig-verifier-notice">
-            Solidity remains 100% authoritative for balance custody and beneficiary claims. TapeOut is an independent observer.
+            Solidity remains 100% authoritative for balance custody and deliveries. TapeOut is an independent observer.
           </span>
         </div>
       </div>
@@ -459,10 +485,44 @@ export function VaultCard({ vaultAddress, onRefreshNeeded }: VaultCardProps) {
         </form>
       )}
 
-      {activeAction === "claim" && (
+      {!isLegacy && activeAction === "claim" && (
+        <form onSubmit={handleExecuteClaimSubmit} className="sig-vault-action-drawer">
+          <div className="sig-drawer-header">
+            <span className="sig-drawer-title">Automatic Delivery to Beneficiary</span>
+            <button type="button" className="sig-drawer-close" onClick={() => setActiveAction(null)}>✕</button>
+          </div>
+          <div className="sig-drawer-body">
+            <span className="sig-form-help" style={{ marginBottom: "0.5rem", display: "block" }}>
+              This vault pays its full balance ({vault.balance !== undefined ? formatOkb(vault.balance) : "0 OKB"}) to the
+              stored beneficiary below. The recipient is fixed by the contract and cannot be changed by the caller.
+              Anyone may trigger the delivery — you only pay the transaction gas. The beneficiary receives the funds
+              without submitting a transaction or paying gas.
+            </span>
+            <span className="sig-form-help" style={{ marginBottom: "0.5rem", display: "block" }}>
+              Beneficiary: <span className="sig-mono">{vault.beneficiary ?? "—"}</span>
+              {isBeneficiary && <span className="sig-role-tag">You</span>}
+            </span>
+            <span className="sig-form-help" style={{ marginBottom: "0.5rem", display: "block" }}>
+              Delivery goes to this exact address and cannot be redirected. If this address cannot
+              receive OKB, the delivery will fail and the balance stays in the vault.
+            </span>
+            <div className="sig-drawer-actions">
+              <button
+                type="submit"
+                disabled={isActionSubmitting}
+                className="sig-btn sig-btn-claim sig-btn-sm"
+              >
+                Trigger Delivery
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {isLegacy && activeAction === "claim" && (
         <form onSubmit={handleClaimSubmit} className="sig-vault-action-drawer">
           <div className="sig-drawer-header">
-            <span className="sig-drawer-title">Claim Vault Balance (Beneficiary Payout)</span>
+            <span className="sig-drawer-title">Claim Vault Balance (Beneficiary Payout) — Legacy v1</span>
             <button type="button" className="sig-drawer-close" onClick={() => setActiveAction(null)}>✕</button>
           </div>
           <div className="sig-drawer-body">
@@ -535,7 +595,7 @@ export function VaultCard({ vaultAddress, onRefreshNeeded }: VaultCardProps) {
           </>
         )}
 
-        {isBeneficiary && status === VaultStatus.Claimable && (
+        {isLegacy && isBeneficiary && status === VaultStatus.Claimable && (
           <button
             type="button"
             className="sig-btn sig-btn-claim sig-btn-sm"
@@ -546,7 +606,23 @@ export function VaultCard({ vaultAddress, onRefreshNeeded }: VaultCardProps) {
           </button>
         )}
 
-        {!isOwner && !isBeneficiary && (
+        {!isLegacy && status === VaultStatus.Claimable && (
+          connectedAddress ? (
+            <button
+              type="button"
+              className="sig-btn sig-btn-claim sig-btn-sm"
+              disabled={isActionSubmitting || (vault.balance ?? BigInt(0)) <= BigInt(0)}
+              onClick={() => setActiveAction(activeAction === "claim" ? null : "claim")}
+              title="Trigger delivery of the full balance to the stored beneficiary. You pay only the gas; the recipient is fixed by the contract."
+            >
+              Trigger Delivery ({vault.balance !== undefined ? formatOkb(vault.balance) : "0 OKB"})
+            </button>
+          ) : (
+            <span className="sig-observer-note">Connect any wallet to trigger delivery to the beneficiary</span>
+          )
+        )}
+
+        {!isOwner && !isBeneficiary && (isLegacy || status !== VaultStatus.Claimable) && (
           <span className="sig-observer-note">Viewing as observer (read-only)</span>
         )}
       </div>

@@ -3,19 +3,19 @@
 ---
 
 ## 1. Project Overview
-- **What SIGNATURE does:** SIGNATURE is an inactivity‑triggered contingency vault. The vault’s owner must periodically _check‑in_. If the owner misses the required check‑in and the subsequent grace period, the designated **beneficiary** may claim the funds. The contract never reverts funds back to the owner automatically.
+- **What SIGNATURE does:** SIGNATURE is an inactivity‑triggered contingency vault. The vault’s owner must periodically _check‑in_. If the owner misses the required check‑in and the subsequent grace period, the vault balance is delivered to the designated **beneficiary** automatically (v2: anyone may trigger `executeClaim()`; the contract always pays the stored beneficiary — see §4). Legacy v1 vaults keep the original beneficiary-claim flow. The contract never reverts funds back to the owner automatically.
 - **Target users / core problem:** Developers and researchers who need a programmable safety net for native OKB, ensuring assets can be recovered by a trusted beneficiary when the owner becomes inactive.
 - **Key roles:**
   - **Owner:** `0xABa0713B64b288fF167dc10aadb242A25214efAb`
   - **Beneficiary (intended recipient of a claim):** `0xb754d46A605acBeB963A972CfE74662D9AED0323` *(this is the intended beneficiary address; the deployed vault's live beneficiary value remains unverified because RPC reads failed — see Section 8)*
-- **Core mechanisms:** Owner‑only `deposit`, `withdraw`, and `checkIn`; beneficiary‑only `claim` when the vault status becomes **Claimable**.
+- **Core mechanisms:** Owner‑only `deposit`, `withdraw`, and `checkIn`; permissionless `executeClaim()` delivery to the stored beneficiary when the vault status becomes **Claimable** (v2; legacy v1: beneficiary‑only `claim`).
 
 ---
 
 ## 2. Architecture & Core Contracts
 | Contract | Repository Path | Primary Role |
 |---|---|---|
-| `SignatureVault` | `contracts/SignatureVault.sol` | Implements vault lifecycle, deposit/withdraw, check‑in, beneficiary update, and claim logic. |
+| `SignatureVault` | `contracts/SignatureVault.sol` | Implements vault lifecycle, deposit/withdraw, check‑in, beneficiary update, and automatic-delivery logic (v2 `executeClaim()`). |
 | `SignatureVaultFactory` | `contracts/SignatureVaultFactory.sol` | Minimal‑proxy (EIP‑1167) factory that clones the implementation and calls `initialize` in the same transaction. |
 | `TapeoutVerifier` (TypeScript) | `tapeout/verifier.ts` | Provides on‑chain‑compatible verification helpers for the TapeOut circuit (status mapping, netlist integrity checks). |
 
@@ -47,18 +47,19 @@
 |---|---|---|
 | **Active** | `≤ checkInDeadline()` | Owner may `deposit`, `withdraw`, `checkIn`, `setBeneficiary`. |
 | **Grace** | `> checkInDeadline()` **and** `≤ graceDeadline()` | Owner may still `deposit`, `withdraw`, `checkIn`. |
-| **Claimable** | `> graceDeadline()` | **Beneficiary** may call `claim(recipient)` to receive the full vault balance. |
+| **Claimable** | `> graceDeadline()` | **Anyone** may call `executeClaim()`; the contract transfers the full balance to the stored beneficiary (v2). Legacy v1 vaults: the beneficiary may call `claim(recipient)`. |
 
 - `checkInDeadline() = lastCheckIn + inactivityPeriod`
 - `graceDeadline() = checkInDeadline() + gracePeriod`
-- Claim is authorized only for `msg.sender == beneficiary` and only when `status() == Claimable` (see the `claim` function in `contracts/SignatureVault.sol`).
-- The contract **does not** automatically return funds to the owner; it requires an explicit transaction from the owner (deposit/withdraw) or the beneficiary (claim).
+- **v2 delivery (Milestone 7.6):** `executeClaim()` takes no arguments and has no caller restriction beyond `status() == Claimable` and a non-zero balance. The recipient is always the stored `beneficiary`; the caller only pays gas and can never redirect funds. A keeper service triggers delivery automatically; manual triggering by anyone is the fallback. The beneficiary submits no transaction. **Fixed-beneficiary trade-off (accepted at 7.6G):** because the recipient is fixed, a stored beneficiary that cannot receive OKB leaves the balance undeliverable once the vault is past Active — the owner can only change the beneficiary while Active, and there is no rescue path. The frontend discloses this at vault creation.
+- **Legacy v1:** the deployed testnet vault/factory predate 7.6 and keep the original rule — claim authorized only for `msg.sender == beneficiary`, to a recipient the beneficiary chose.
+- The contract **does not** return funds to the owner automatically; owner recovery is by explicit owner transaction (deposit/withdraw/check-in) before the grace deadline.
 
 ---
 
 ## 5. Frontend Overview (accurate repository paths)
 - Built with **Next.js** (React) and **wagmi** for wallet integration.
-- Core hook for vault interaction: `frontend/lib/hooks/use-vault-contract.ts` (handles `deposit()`, `withdraw()`, `checkIn()`, `setBeneficiary()`, `claim()`).
+- Core hook for vault interaction: `frontend/lib/hooks/use-vault-contract.ts` (handles `deposit()`, `withdraw()`, `checkIn()`, `setBeneficiary()`, `executeClaim()` for v2 vaults, and `claimLegacy()` for v1 vaults via `signatureVaultLegacyAbi.ts`). The dashboard labels v1 vaults "Legacy v1 (Manual Claim)" and v2 vaults "Automatic Delivery v2", and includes a manual vault-address lookup as a beneficiary fallback.
 - Additional hooks:
   - `use-is-mounted.ts`
   - `use-scroll-reveal.ts`
@@ -96,7 +97,13 @@
 | **7.5.3C** | Withdrawal transaction verification (`0x01bfcb21…`, vault emptied). |
 | **7.5.4B** | GitHub backup safety check (git status, secret scan). |
 | **7.5.6** | Authorized backup commit & push (43 files, commit `e7dac1f91de58cc994b78504ed0c9a6f35f74319`). |
-| **7.5.7** | Handover documentation — corrections and finalization still in progress. |
+| **7.5.7** | Handover documentation — completed; this document was committed as `bf74d7993f9c186407440c0393967ad78a3a7ed4` ("docs: add SIGNATURE project handover"). |
+| **7.6A** | Read-only audit of beneficiary claim conditions & access controls — completed. Contract claim logic passed; fixes identified (beneficiary vault-discovery gap, `setBeneficiary()` self-address check, stale handover text). |
+| **7.6B** | Automatic inheritance delivery design approved: permissionless no-argument delivery to the stored beneficiary; keeper as unprivileged trigger; notifications skipped for MVP. |
+| **7.6C** | Contract implemented in an isolated working copy: `executeClaim()` + `InheritanceDelivered`, `claim(recipient)` removed, `setBeneficiary()` self-address fix. Suite: 75 passing. **Not committed or deployed.** |
+| **7.6D** | Keeper service (`keeper/keeper.ts`) with simulate-first submission, persistent state, restart reconciliation, backoff, insufficient-gas alerts; 8 failure drills. Suite: 83 passing. |
+| **7.6E** | Frontend updated: v2 ABI, any-wallet delivery trigger with fixed-beneficiary display, v1/v2 labeling, manual vault lookup, automatic-delivery copy. Frontend typecheck clean, production build passes, 54 frontend tests passing. |
+| **7.6F-prep** | Local integration & reconciliation of 7.6C–7.6E against `bf74d79`; local-only deployment and end-to-end keeper demonstration. Public testnet deployment of the v2 factory remains **unauthorized and unstarted**. |
 
 ---
 
@@ -109,10 +116,10 @@
 ---
 
 ## 9. Roadmap & Next Steps
-- **7.6A – Read‑only audit of beneficiary claim conditions & access controls** (verify that only the designated beneficiary can call `claim` and that status transitions are correct).
-- **7.6B onward – Complete the recovery lifecycle test** (simulate missed check‑ins, grace period expiry, and beneficiary claim on a fresh fork).
+- **7.6A–7.6E – Complete** (see §7): audit, automatic-delivery design, contract, keeper, and frontend — all in an isolated working copy, none committed or deployed.
+- **7.6F-prep – Local integration (current):** reconcile the 7.6 changes with `bf74d79`, local-only deployment, end-to-end keeper demonstration.
+- **Next decision (owner authorization required):** commit/push of the 7.6 changes and deployment of the new v2 implementation + factory to X Layer Testnet. The existing v1 testnet factory and vault remain untouched either way.
 - **7.7 – Security review** (static analysis with Slither/MythX, followed by a third‑party audit).
-- **7.8 – Frontend polish** (accessibility, responsive layout, error handling for claim workflow).
 - **7.9 – End‑to‑end testing** (CI pipeline that runs a full lifecycle on a local Hardhat node).
 - **Hackathon deadline:** **December 7, 2026 23:59 UTC** – all milestones must be completed and demo‑ready by then.
 - **Do not** plan a mainnet vault deployment at this stage; the current scope stays on testnet until audit passes.
@@ -150,9 +157,8 @@ npx next dev -p 3000
 ## 11. GitHub Backup & Handover Information
 - **Repository URL:** `https://github.com/Michael-pb/signature-`
 - **Current branch:** `feature/signature-frontend-5a-rebuild`
-- **Latest backup commit (already pushed):** `e7dac1f91de58cc994b78504ed0c9a6f35f74319`
-- **Backup commit contents:** 43 project files (12 modified tracked, 31 previously untracked) were committed in `e7dac1f91de58cc994b78504ed0c9a6f35f74319`.
-- **This handover document:** `HANDOVER.md` was created after that backup commit. It is staged as a new file and has not yet been committed or pushed. It is intended to be committed separately as the project handover document, with explicit owner authorization.
+- **Latest commit (already pushed):** `bf74d7993f9c186407440c0393967ad78a3a7ed4` ("docs: add SIGNATURE project handover"), which committed this document on top of the 7.5.6 backup commit `e7dac1f91de58cc994b78504ed0c9a6f35f74319` (43 project files).
+- **Milestone 7.6 changes (7.6C–7.6F-prep)** exist only in an isolated working copy. They have **not** been committed or pushed, and no v2 contract has been deployed to any public network. Committing them requires explicit owner authorization.
 - **Exclusions:** The `.agents/skills/` directory and the local `.env.local` file are intentionally omitted from the backup.
 - Before making any new changes, run `git fetch` to ensure the local view is up‑to‑date.
 
@@ -170,16 +176,15 @@ npx next dev -p 3000
 7. **Maintain** the current branch name and keep the backup commit intact unless the owner authorizes a new commit.
 8. **Document** any architectural changes in `README.md` or a new `CHANGELOG.md`.
 9. **Communicate** blockers or decisions clearly in markdown tables or bullet points.
-10. **Do not assume** the contract creator is the beneficiary – the only authorized claimant is the address stored in `beneficiary` (see `claim` function).
+10. **Do not assume** the contract creator is the beneficiary – on v2 vaults the delivery recipient is always the address stored in `beneficiary` (see `executeClaim`); anyone may trigger, no one may redirect. On legacy v1 vaults the only authorized claimant is the stored beneficiary (see `claim`).
 
 ---
 
 ## First Task for the Next Coding Agent
 - Read this `HANDOVER.md` thoroughly.
-- Inspect the repository and verify the current Git branch (`feature/signature-frontend-5a-rebuild`) and the latest commit hash (`e7dac1f91de58cc994b78504ed0c9a6f35f74319`).
-- Examine `contracts/SignatureVault.sol` to confirm the exact claim authorization logic and the owner/beneficiary distinction.
-- Review the frontend hook `frontend/lib/hooks/use-vault-contract.ts` to see how beneficiary handling is presented to the UI.
-- Begin **Milestone 7.6A**: perform a read‑only audit of the beneficiary claim conditions and access controls, documenting any gaps.
+- Inspect the repository and verify the current Git branch (`feature/signature-frontend-5a-rebuild`) and the latest commit hash (`bf74d7993f9c186407440c0393967ad78a3a7ed4`).
+- Understand the milestone 7.6 state: automatic-delivery v2 (contract, keeper, frontend) is implemented and verified **locally only**, in an isolated working copy; the deployed testnet factory/vault are legacy v1.
+- Await explicit owner authorization before committing the 7.6 changes or deploying the v2 implementation/factory to testnet.
 - **Do not** execute any transactions, deployments, commits, or pushes without explicit owner authorization.
 
 ---

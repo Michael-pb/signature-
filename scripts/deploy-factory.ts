@@ -69,6 +69,167 @@ export function validateDeploymentNetwork(
   );
 }
 
+/**
+ * Deployment variant and record separation (Milestone 7.6G, Finding 1;
+ * v1 testnet closure approved after the final 7.6 review).
+ *
+ * - v1 testnet -> deployments/xlayer-testnet.json is the ORIGINAL v1
+ *   deployment record. It is preserved, never redeployed: new v1 testnet
+ *   deployments are NOT supported through this script, and
+ *   DEPLOY_VARIANT=v1 on testnet fails closed before any deployment or
+ *   record write, regardless of whether that record exists, is valid, or
+ *   is empty/corrupted (see assertDeploymentTargetAllowed).
+ * - v2 testnet -> deployments/xlayer-testnet-v2.json (separate record)
+ * Local simulation always uses deployments/hardhat-simulated.json and is
+ * unaffected by the v1 testnet closure.
+ *
+ * The variant is chosen with DEPLOY_VARIANT=v1|v2. On testnet the variant
+ * is REQUIRED (no default) so an operator can never deploy v2 code into
+ * the v1 record by omission. FORCE_DEPLOY only ever applies to the record
+ * file resolved for the selected variant — in v2 mode it cannot touch the
+ * v1 record — and it can never authorize a v1 testnet deployment or an
+ * overwrite of the v1 record itself (see isForceOverwriteAllowed).
+ */
+export type DeployVariant = "v1" | "v2";
+
+export interface DeploymentTarget {
+  variant: DeployVariant;
+  vaultVersion: 1 | 2;
+  recordFilename: string;
+  frontendEnvVar: string;
+}
+
+export function resolveDeploymentTarget(
+  isTestnet: boolean,
+  variantEnv: string | undefined
+): DeploymentTarget {
+  const raw = variantEnv?.trim().toLowerCase();
+  let variant: DeployVariant;
+  if (raw === undefined || raw === "") {
+    if (isTestnet) {
+      throw new Error(
+        "DEPLOY_VARIANT_REQUIRED: Set DEPLOY_VARIANT=v2 for testnet deployments. " +
+          "v2 writes deployments/xlayer-testnet-v2.json. DEPLOY_VARIANT=v1 is refused on testnet: " +
+          "the original v1 deployment (deployments/xlayer-testnet.json) is preserved, not redeployed."
+      );
+    }
+    variant = "v1";
+  } else if (raw === "v1" || raw === "v2") {
+    variant = raw;
+  } else {
+    throw new Error(
+      `DEPLOY_VARIANT_INVALID: DEPLOY_VARIANT must be "v1" or "v2", got "${variantEnv}".`
+    );
+  }
+
+  if (!isTestnet) {
+    return {
+      variant,
+      vaultVersion: variant === "v2" ? 2 : 1,
+      recordFilename: "hardhat-simulated.json",
+      frontendEnvVar:
+        variant === "v2"
+          ? "NEXT_PUBLIC_LOCAL_FACTORY_ADDRESS_V2"
+          : "NEXT_PUBLIC_LOCAL_FACTORY_ADDRESS",
+    };
+  }
+
+  return variant === "v2"
+    ? {
+        variant,
+        vaultVersion: 2,
+        recordFilename: "xlayer-testnet-v2.json",
+        frontendEnvVar: "NEXT_PUBLIC_XLAYER_FACTORY_ADDRESS_V2",
+      }
+    : {
+        variant,
+        vaultVersion: 1,
+        recordFilename: "xlayer-testnet.json",
+        frontendEnvVar: "NEXT_PUBLIC_XLAYER_FACTORY_ADDRESS",
+      };
+}
+
+/**
+ * Defense-in-depth: a v2 deployment must never resolve its output path to
+ * the v1 testnet record, regardless of how the target was constructed.
+ */
+export function assertRecordPathSafe(target: DeploymentTarget, outputPath: string): void {
+  const base = outputPath.split(/[\\/]/).pop();
+  if (target.variant === "v2" && base === "xlayer-testnet.json") {
+    throw new Error(
+      "V2_RECORD_PATH_VIOLATION: A v2 deployment must never write to deployments/xlayer-testnet.json (the v1 record). Aborting."
+    );
+  }
+  if (target.recordFilename !== base) {
+    throw new Error(
+      `DEPLOYMENT_RECORD_MISMATCH: Resolved record "${base}" does not match the target record "${target.recordFilename}". Aborting.`
+    );
+  }
+}
+
+/**
+ * The original v1 testnet record is immutable through this script
+ * (approved 7.6G Finding 1 fix): FORCE_DEPLOY is honored for the v2 record
+ * and the local simulator record, but it can NEVER authorize overwriting
+ * deployments/xlayer-testnet.json. There is no in-script v1 testnet
+ * redeploy path at all — see assertDeploymentTargetAllowed.
+ */
+export function isForceOverwriteAllowed(target: DeploymentTarget): boolean {
+  return target.recordFilename !== "xlayer-testnet.json";
+}
+
+/**
+ * Fail-closed v1 testnet closure: a target that resolves to the original
+ * v1 testnet record is refused outright. New v1 testnet deployments are
+ * not supported through this script — the existing v1 deployment is
+ * preserved, not redeployed. This refusal does not depend on the state of
+ * deployments/xlayer-testnet.json: it applies whether that file exists,
+ * is valid, is empty, or is corrupted, and FORCE_DEPLOY cannot bypass it.
+ * Only the testnet v1 target resolves to "xlayer-testnet.json"; the v2
+ * testnet target and every local target are unaffected.
+ */
+export function assertDeploymentTargetAllowed(target: DeploymentTarget): void {
+  if (!isForceOverwriteAllowed(target)) {
+    throw new Error(
+      "V1_TESTNET_DEPLOYMENT_REFUSED: New v1 deployments on X Layer Testnet are not supported through this script. " +
+        `deployments/${target.recordFilename} is the original v1 deployment record and is immutable through this script — ` +
+        "FORCE_DEPLOY cannot bypass this protection. OVERWRITE_PREVENTED: the existing v1 deployment is preserved, not redeployed. " +
+        "For a new testnet deployment, use DEPLOY_VARIANT=v2 (record: deployments/xlayer-testnet-v2.json)."
+    );
+  }
+}
+
+/**
+ * Overwrite decision for an existing deployment record, extracted from
+ * main() so it is unit-testable. Returns "proceed" when there is nothing
+ * to protect or a forced overwrite is allowed ("proceed-forced"); throws
+ * otherwise. A v1 testnet target is refused unconditionally, whatever the
+ * record state (missing, valid, empty, or corrupted) — that check runs
+ * before the record is even inspected.
+ */
+export function checkOverwriteGuard(
+  target: DeploymentTarget,
+  existingRecord: { factoryAddress?: unknown } | null,
+  forceDeploy: boolean,
+): "proceed" | "proceed-forced" {
+  // Fail closed for the v1 testnet target regardless of record state.
+  assertDeploymentTargetAllowed(target);
+
+  const factoryAddress = existingRecord?.factoryAddress;
+  const hasValidRecord =
+    typeof factoryAddress === "string" &&
+    isAddress(factoryAddress) &&
+    factoryAddress !== ZERO_ADDRESS;
+  if (!hasValidRecord) return "proceed";
+
+  if (!forceDeploy) {
+    throw new Error(
+      `OVERWRITE_PREVENTED: Existing deployment record found at ${target.recordFilename} with Factory: ${factoryAddress}. Deployment halted to prevent accidental overwrite. Set FORCE_DEPLOY=true if re-deployment is explicitly intended.`
+    );
+  }
+  return "proceed-forced";
+}
+
 export async function main() {
   console.log("============================================================");
   console.log("SIGNATURE Factory Deployment Script (Hardhat 3 + viem)");
@@ -111,8 +272,19 @@ export async function main() {
   const deploymentsDir = path.resolve(__dirname, "..", "deployments");
   await fs.mkdir(deploymentsDir, { recursive: true });
 
-  const targetFilename = isTestnet ? "xlayer-testnet.json" : "hardhat-simulated.json";
+  // Variant-scoped record (7.6G Finding 1): v2 testnet deployments write
+  // ONLY deployments/xlayer-testnet-v2.json; the v1 record is never opened
+  // for writing in v2 mode, and FORCE_DEPLOY below applies solely to the
+  // record resolved here.
+  const target = resolveDeploymentTarget(isTestnet, process.env.DEPLOY_VARIANT);
+  const targetFilename = target.recordFilename;
   const outputPath = path.join(deploymentsDir, targetFilename);
+  assertRecordPathSafe(target, outputPath);
+  // Fail closed for v1 on testnet BEFORE the record is read, before any
+  // deployment transaction, and before any record write — regardless of
+  // whether the v1 record exists or what state it is in.
+  assertDeploymentTargetAllowed(target);
+  console.log(`Deployment Variant:  v${target.vaultVersion} (record: ${targetFilename})`);
 
   let existingRecord: any = null;
   try {
@@ -122,17 +294,14 @@ export async function main() {
     // File does not exist yet; safe to proceed
   }
 
-  if (
-    existingRecord &&
-    existingRecord.factoryAddress &&
-    isAddress(existingRecord.factoryAddress) &&
-    existingRecord.factoryAddress !== ZERO_ADDRESS
-  ) {
-    if (process.env.FORCE_DEPLOY !== "true") {
-      throw new Error(
-        `OVERWRITE_PREVENTED: Existing deployment record found at ${targetFilename} with Factory: ${existingRecord.factoryAddress}. Deployment halted to prevent accidental overwrite. Set FORCE_DEPLOY=true if re-deployment is explicitly intended.`
-      );
-    }
+  // Defense in depth: checkOverwriteGuard also refuses the v1 testnet
+  // target unconditionally (any record state, FORCE_DEPLOY or not).
+  const overwriteDecision = checkOverwriteGuard(
+    target,
+    existingRecord,
+    process.env.FORCE_DEPLOY === "true",
+  );
+  if (overwriteDecision === "proceed-forced") {
     console.warn(`[WARNING] FORCE_DEPLOY=true detected. Overwriting previous deployment at ${targetFilename}.`);
   }
 
@@ -216,6 +385,8 @@ export async function main() {
   // 9. Write Deployment Metadata (No Secrets)
   const deploymentData = {
     network: isTestnet ? "xlayerTestnet" : "hardhat-simulated",
+    vaultVersion: target.vaultVersion,
+    deployVariant: target.variant,
     chainId: Number(chainId),
     factoryAddress: factoryAddress,
     implementationAddress: implementationAddress,
@@ -236,11 +407,8 @@ export async function main() {
 
   console.log("============================================================");
   console.log("NEXT STEPS FOR FRONTEND INTEGRATION:");
-  console.log("1. In frontend/.env.local, set the factory address for X Layer Testnet:");
-  console.log(`   NEXT_PUBLIC_XLAYER_FACTORY_ADDRESS=${factoryAddress}`);
-  if (!isTestnet) {
-    console.log("   (Or for local development: NEXT_PUBLIC_LOCAL_FACTORY_ADDRESS=" + factoryAddress + ")");
-  }
+  console.log(`1. In frontend/.env.local, set the v${target.vaultVersion} factory address:`);
+  console.log(`   ${target.frontendEnvVar}=${factoryAddress}`);
   console.log("2. View contract on Explorer: https://www.okx.com/web3/explorer/xlayer-test/address/" + factoryAddress);
   console.log("============================================================");
 

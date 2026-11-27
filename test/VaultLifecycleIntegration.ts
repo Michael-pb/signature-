@@ -7,8 +7,8 @@ describe("VaultLifecycleIntegration (Milestone 5C End-to-End)", async function (
   const { viem, networkHelpers } = await network.create();
   const publicClient = await viem.getPublicClient();
 
-  it("completes full lifecycle: deployment, clone creation, discovery, deposit, check-in, grace, claimable, and beneficiary claim", async function () {
-    const [owner, beneficiary, recipient, stranger] = await viem.getWalletClients();
+  it("completes full lifecycle: deployment, clone creation, discovery, deposit, check-in, grace, claimable, and automatic delivery to the beneficiary", async function () {
+    const [owner, beneficiary, stranger] = await viem.getWalletClients();
 
     // 1. Factory deployment
     const factory = await viem.deployContract("SignatureVaultFactory");
@@ -76,9 +76,9 @@ describe("VaultLifecycleIntegration (Milestone 5C End-to-End)", async function (
     const graceStatus = await vault.read.status();
     assert.equal(Number(graceStatus), 1, "Status must transition to Grace (1) after inactivity deadline passes");
 
-    // Premature claim attempt during Grace must revert with NotClaimable
+    // Premature delivery attempt during Grace must revert with NotClaimable
     await viem.assertions.revertWithCustomError(
-      vault.write.claim([recipient.account.address], { account: beneficiary.account }),
+      vault.write.executeClaim({ account: beneficiary.account }),
       vault,
       "NotClaimable",
     );
@@ -111,24 +111,19 @@ describe("VaultLifecycleIntegration (Milestone 5C End-to-End)", async function (
       "NotActiveOrGrace",
     );
 
-    // Stranger cannot claim: NotBeneficiary
-    await viem.assertions.revertWithCustomError(
-      vault.write.claim([stranger.account.address], { account: stranger.account }),
-      vault,
-      "NotBeneficiary",
-    );
-
-    // 12. Beneficiary executes claim to designated recipient
-    const recipientBalanceBefore = await publicClient.getBalance({ address: recipient.account.address });
-    const claimTxHash = await vault.write.claim([recipient.account.address], { account: beneficiary.account });
-    assert.ok(claimTxHash, "Claim transaction should return a tx hash");
+    // 12. Automatic delivery: a third-party keeper (stranger) triggers it.
+    // The caller cannot choose the recipient — the stored beneficiary is
+    // always paid, and the beneficiary sends no transaction and pays no gas.
+    const beneficiaryBalanceBefore = await publicClient.getBalance({ address: beneficiary.account.address });
+    const claimTxHash = await vault.write.executeClaim({ account: stranger.account });
+    assert.ok(claimTxHash, "Delivery transaction should return a tx hash");
 
     // 13. Final balance assertions
     const finalVaultBalance = await publicClient.getBalance({ address: vaultAddress });
-    assert.equal(finalVaultBalance, 0n, "Vault balance must be 0 after successful claim");
+    assert.equal(finalVaultBalance, 0n, "Vault balance must be 0 after successful delivery");
 
-    const recipientBalanceAfter = await publicClient.getBalance({ address: recipient.account.address });
-    const transferred = recipientBalanceAfter - recipientBalanceBefore;
-    assert.equal(transferred, parseEther("1.5"), "Recipient must receive exactly 1.5 OKB transferred from vault");
+    const beneficiaryBalanceAfter = await publicClient.getBalance({ address: beneficiary.account.address });
+    const transferred = beneficiaryBalanceAfter - beneficiaryBalanceBefore;
+    assert.equal(transferred, parseEther("1.5"), "Beneficiary must receive exactly 1.5 OKB transferred from vault");
   });
 });

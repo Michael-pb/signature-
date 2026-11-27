@@ -1,5 +1,10 @@
 /**
- * Strongly-typed ABI for SignatureVault.
+ * Strongly-typed ABI for SignatureVault — v2 (automatic inheritance delivery).
+ *
+ * Delivery is the permissionless, no-argument executeClaim(): anyone may
+ * trigger it once the vault is Claimable, and the contract always pays the
+ * stored beneficiary. There is no claim(recipient) in this ABI.
+ * Legacy v1 vaults use signatureVaultLegacyAbi.ts.
  *
  * Extracted from the compiled artifact at:
  *   artifacts/contracts/SignatureVault.sol/SignatureVault.json
@@ -42,10 +47,8 @@ export const signatureVaultAbi = [
   { inputs: [], name: "InvalidBeneficiary", type: "error" },
   { inputs: [], name: "InvalidInitialization", type: "error" },
   { inputs: [], name: "InvalidOwner", type: "error" },
-  { inputs: [], name: "InvalidRecipient", type: "error" },
   { inputs: [], name: "NotActive", type: "error" },
   { inputs: [], name: "NotActiveOrGrace", type: "error" },
-  { inputs: [], name: "NotBeneficiary", type: "error" },
   { inputs: [], name: "NotClaimable", type: "error" },
   { inputs: [], name: "NotFactory", type: "error" },
   { inputs: [], name: "NotInitializing", type: "error" },
@@ -76,11 +79,11 @@ export const signatureVaultAbi = [
   {
     anonymous: false,
     inputs: [
+      { indexed: true, internalType: "address", name: "triggeredBy", type: "address" },
       { indexed: true, internalType: "address", name: "beneficiary", type: "address" },
-      { indexed: true, internalType: "address", name: "recipient", type: "address" },
       { indexed: false, internalType: "uint256", name: "amount", type: "uint256" },
     ],
-    name: "Claimed",
+    name: "InheritanceDelivered",
     type: "event",
   },
   {
@@ -219,8 +222,8 @@ export const signatureVaultAbi = [
     type: "function",
   },
   {
-    inputs: [{ internalType: "address payable", name: "recipient", type: "address" }],
-    name: "claim",
+    inputs: [],
+    name: "executeClaim",
     outputs: [],
     stateMutability: "nonpayable",
     type: "function",

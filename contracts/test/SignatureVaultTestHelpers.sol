@@ -65,12 +65,12 @@ contract ReentrantActor {
     }
 
     function claimToSelf() external {
-        vault.claim(payable(address(this)));
+        vault.executeClaim();
     }
 
     receive() external payable {
         bytes memory callData = attackClaim
-            ? abi.encodeCall(SignatureVault.claim, (payable(address(this))))
+            ? abi.encodeCall(SignatureVault.executeClaim, ())
             : abi.encodeCall(SignatureVault.withdraw, (attackAmount));
         (bool ok, bytes memory reason) = address(vault).call(callData);
         innerSucceeded = ok;

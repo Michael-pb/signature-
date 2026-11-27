@@ -254,16 +254,14 @@ describe("SignatureVault", async function () {
       "NotOwner",
     );
     await viem.assertions.revertWithCustomError(
-      vault.write.claim([stranger!.account!.address], {
-        account: stranger!.account,
-      }),
+      vault.write.executeClaim({ account: stranger!.account }),
       vault,
-      "NotBeneficiary",
+      "NotClaimable",
     );
   });
 
-  it("lets only the beneficiary claim, and only after the grace second", async function () {
-    const { vault, owner, beneficiary } =
+  it("rejects automatic delivery at and before the grace deadline, whoever calls", async function () {
+    const { vault, owner, beneficiary, stranger } =
       await networkHelpers.loadFixture(deploySignatureVault);
     await vault.write.deposit({ value: ONE, account: owner.account });
     const lastCheckIn = await vault.read.lastCheckIn();
@@ -271,19 +269,38 @@ describe("SignatureVault", async function () {
 
     await networkHelpers.time.setNextBlockTimestamp(graceAt);
     await viem.assertions.revertWithCustomError(
-      vault.write.claim([beneficiary.account!.address], {
-        account: beneficiary.account,
-      }),
+      vault.write.executeClaim({ account: beneficiary.account }),
       vault,
       "NotClaimable",
     );
-
-    await networkHelpers.time.setNextBlockTimestamp(graceAt + 1n);
     await viem.assertions.revertWithCustomError(
-      vault.write.claim([owner.account!.address], { account: owner.account }),
+      vault.write.executeClaim({ account: stranger.account }),
       vault,
-      "NotBeneficiary",
+      "NotClaimable",
     );
+    await viem.assertions.revertWithCustomError(
+      vault.write.executeClaim({ account: owner.account }),
+      vault,
+      "NotClaimable",
+    );
+  });
+
+  it("lets anyone trigger delivery after grace, always paying the stored beneficiary", async function () {
+    const { vault, owner, beneficiary, stranger } =
+      await networkHelpers.loadFixture(deploySignatureVault);
+    await vault.write.deposit({ value: ONE, account: owner.account });
+    const lastCheckIn = await vault.read.lastCheckIn();
+
+    await networkHelpers.time.setNextBlockTimestamp(lastCheckIn + 901n);
+    // A complete stranger (the keeper role) triggers; the caller cannot
+    // choose the recipient — the stored beneficiary is always paid.
+    await viem.assertions.emitWithArgs(
+      vault.write.executeClaim({ account: stranger.account }),
+      vault,
+      "InheritanceDelivered",
+      [stranger.account!.address, beneficiary.account!.address, ONE],
+    );
+    assert.equal(await publicClient.getBalance({ address: vault.address }), 0n);
   });
 
   it("accepts an owner deposit, rejects zero, and refreshes the check-in", async function () {
@@ -447,7 +464,20 @@ describe("SignatureVault", async function () {
     assert.equal(await publicClient.getBalance({ address: vault.address }), ONE);
   });
 
-  it("changes the beneficiary only while Active, and only the new one can claim", async function () {
+  it("rejects setting the beneficiary to the vault itself", async function () {
+    const { vault, owner, beneficiary } =
+      await networkHelpers.loadFixture(deploySignatureVault);
+
+    await viem.assertions.revertWithCustomError(
+      vault.write.setBeneficiary([vault.address], { account: owner.account }),
+      vault,
+      "InvalidBeneficiary",
+    );
+    // The stored beneficiary is unchanged by the rejected update.
+    same(await vault.read.beneficiary(), beneficiary.account!.address);
+  });
+
+  it("changes the beneficiary only while Active, and delivery pays only the new one", async function () {
     const { vault, owner, beneficiary, payout } =
       await networkHelpers.loadFixture(deploySignatureVault);
     const before = await vault.read.lastCheckIn();
@@ -494,15 +524,10 @@ describe("SignatureVault", async function () {
       vault,
       "NotActive",
     );
-    await viem.assertions.revertWithCustomError(
-      vault.write.claim([beneficiary.account!.address], {
-        account: beneficiary.account,
-      }),
-      vault,
-      "NotBeneficiary",
-    );
+    // Even when the OLD beneficiary triggers delivery, the NEW stored
+    // beneficiary is paid — the caller can never redirect the payout.
     await viem.assertions.balancesHaveChanged(
-      vault.write.claim([payout!.account!.address], { account: payout!.account }),
+      vault.write.executeClaim({ account: beneficiary.account }),
       [
         { address: vault.address, amount: -ONE },
         { address: payout!.account!.address, amount: ONE },
@@ -510,77 +535,98 @@ describe("SignatureVault", async function () {
     );
   });
 
-  it("pays a claim only after Grace, to an address the beneficiary chooses", async function () {
-    const { vault, owner, beneficiary, payout } =
+  it("delivers only after Grace and rejects a duplicate trigger", async function () {
+    const { vault, owner, beneficiary, stranger } =
       await networkHelpers.loadFixture(deploySignatureVault);
 
-    const openClaim = async (when: bigint) => {
-      await networkHelpers.time.setNextBlockTimestamp(when);
-    };
-
     await viem.assertions.revertWithCustomError(
-      vault.write.claim([beneficiary.account!.address], {
-        account: beneficiary.account,
-      }),
+      vault.write.executeClaim({ account: beneficiary.account }),
       vault,
       "NotClaimable",
     );
 
     await vault.write.deposit({ value: ONE, account: owner.account });
     const lastCheckIn = await vault.read.lastCheckIn();
-    await openClaim(lastCheckIn + 901n);
-    await viem.assertions.revertWithCustomError(
-      vault.write.claim([ZERO], { account: beneficiary.account }),
-      vault,
-      "InvalidRecipient",
-    );
-    await viem.assertions.revertWithCustomError(
-      vault.write.claim([vault.address], { account: beneficiary.account }),
-      vault,
-      "InvalidRecipient",
-    );
+    await networkHelpers.time.setNextBlockTimestamp(lastCheckIn + 901n);
 
     await viem.assertions.emitWithArgs(
-      vault.write.claim([payout!.account!.address], {
-        account: beneficiary.account,
-      }),
+      vault.write.executeClaim({ account: stranger.account }),
       vault,
-      "Claimed",
-      [beneficiary.account!.address, payout!.account!.address, ONE],
+      "InheritanceDelivered",
+      [stranger.account!.address, beneficiary.account!.address, ONE],
     );
     assert.equal(await publicClient.getBalance({ address: vault.address }), 0n);
+
+    // Duplicate trigger: nothing left to deliver, whoever calls.
     await viem.assertions.revertWithCustomError(
-      vault.write.claim([payout!.account!.address], {
-        account: beneficiary.account,
-      }),
+      vault.write.executeClaim({ account: beneficiary.account }),
+      vault,
+      "EmptyVault",
+    );
+    await viem.assertions.revertWithCustomError(
+      vault.write.executeClaim({ account: stranger.account }),
       vault,
       "EmptyVault",
     );
   });
 
-  it("reverts a claim payout that rejects OKB and leaves the balance in the vault", async function () {
-    const { vault, owner, beneficiary } =
-      await networkHelpers.loadFixture(deploySignatureVault);
+  it("reverts delivery when the stored beneficiary rejects OKB and keeps the balance", async function () {
+    const { uninitialized, owner, factory, stranger } = await freshClone();
     const rejecting = await viem.deployContract("NonPayableActor");
-    await vault.write.deposit({ value: ONE, account: owner.account });
-    const lastCheckIn = await vault.read.lastCheckIn();
-    await networkHelpers.time.setNextBlockTimestamp(lastCheckIn + 901n);
+    // The stored beneficiary itself is a contract that refuses native OKB.
+    await uninitialized.write.initialize(
+      [owner.account!.address, rejecting.address, 600n, 300n],
+      { account: factory.account },
+    );
+    await uninitialized.write.deposit({ value: ONE, account: owner.account });
+    const lastCheckIn = await uninitialized.read.lastCheckIn();
+    await networkHelpers.time.increaseTo(lastCheckIn + 901n);
 
     await viem.assertions.revertWithCustomError(
-      vault.write.claim([rejecting.address], { account: beneficiary.account }),
-      vault,
+      uninitialized.write.executeClaim({ account: stranger.account }),
+      uninitialized,
       "TransferFailed",
     );
-    assert.equal(await publicClient.getBalance({ address: vault.address }), ONE);
+    // Funds stay in the vault and it remains Claimable for a later retry.
+    assert.equal(
+      await publicClient.getBalance({ address: uninitialized.address }),
+      ONE,
+    );
+    assert.equal(await statusOf(uninitialized), Status.Claimable);
+  });
 
-    await viem.assertions.balancesHaveChanged(
-      vault.write.claim([beneficiary.account!.address], {
-        account: beneficiary.account,
+  it("documents the fixed-beneficiary lock-in after Active (7.6G Finding 2, accepted trade-off)", async function () {
+    const { uninitialized, owner, factory, stranger, payout } = await freshClone();
+    const rejecting = await viem.deployContract("NonPayableActor");
+    const working = payout;
+    await uninitialized.write.initialize(
+      [owner.account!.address, rejecting.address, 600n, 300n],
+      { account: factory.account },
+    );
+    await uninitialized.write.deposit({ value: ONE, account: owner.account });
+    const lastCheckIn = await uninitialized.read.lastCheckIn();
+    // Move past Active into Claimable.
+    await networkHelpers.time.increaseTo(lastCheckIn + 901n);
+    assert.equal(await statusOf(uninitialized), Status.Claimable);
+
+    // The owner can no longer swap in a working beneficiary...
+    await viem.assertions.revertWithCustomError(
+      uninitialized.write.setBeneficiary([working.account!.address], {
+        account: owner.account,
       }),
-      [
-        { address: vault.address, amount: -ONE },
-        { address: beneficiary.account!.address, amount: ONE },
-      ],
+      uninitialized,
+      "NotActive",
+    );
+    // ...and delivery to the stored, non-receiving beneficiary keeps failing.
+    // This lock-in is the accepted fixed-beneficiary trade-off: no rescue path.
+    await viem.assertions.revertWithCustomError(
+      uninitialized.write.executeClaim({ account: stranger.account }),
+      uninitialized,
+      "TransferFailed",
+    );
+    assert.equal(
+      await publicClient.getBalance({ address: uninitialized.address }),
+      ONE,
     );
   });
 
@@ -635,8 +681,8 @@ describe("SignatureVault", async function () {
     );
   });
 
-  it("lets the owner withdraw forced OKB before Claimable and the beneficiary claim it after", async function () {
-    const { vault, owner, beneficiary } =
+  it("lets the owner withdraw forced OKB before Claimable and anyone deliver it after", async function () {
+    const { vault, owner, beneficiary, stranger } =
       await networkHelpers.loadFixture(deploySignatureVault);
     const plain = owner.sendTransaction({ to: vault.address, value: 1n });
     await assert.rejects(plain);
@@ -669,9 +715,7 @@ describe("SignatureVault", async function () {
       "NotActiveOrGrace",
     );
     await viem.assertions.balancesHaveChanged(
-      vault.write.claim([beneficiary.account!.address], {
-        account: beneficiary.account,
-      }),
+      vault.write.executeClaim({ account: stranger.account }),
       [
         { address: vault.address, amount: -ONE },
         { address: beneficiary.account!.address, amount: ONE },
@@ -696,7 +740,7 @@ describe("SignatureVault", async function () {
     assert.equal(await statusOf(vault), Status.Active);
   });
 
-  it("stops a recipient from reentering withdraw or claim", async function () {
+  it("stops a recipient from reentering withdraw or delivery", async function () {
     const { harness, implementation, factory, beneficiary, owner } =
       await networkHelpers.loadFixture(deploySignatureVault);
 
