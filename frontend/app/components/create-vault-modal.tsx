@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Address } from "viem";
 import { isAddress } from "viem";
 import { useAccount, useChainId } from "wagmi";
@@ -55,6 +56,14 @@ export function CreateVaultModal({ isOpen, onClose, onVaultCreated }: CreateVaul
   const [initialDeposit, setInitialDeposit] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
   const [createdMode, setCreatedMode] = useState<VaultDeliveryMode | null>(null);
+  // SSR/prerender guard for the portal below: client components are still
+  // prerendered on the server, where `document` does not exist. The modal
+  // renders only after mount, when document.body is available.
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // 7.6G Finding 3: label the kind of vault that will be created. When a v2
   // factory is configured, creation produces an automatic-delivery vault;
@@ -84,7 +93,7 @@ export function CreateVaultModal({ isOpen, onClose, onVaultCreated }: CreateVaul
     }
   }, [isConfirmed, onVaultCreated]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !mounted) return null;
 
   const handleCustomInactivityChange = (val: string) => {
     setCustomInactivityDays(val);
@@ -169,7 +178,13 @@ export function CreateVaultModal({ isOpen, onClose, onVaultCreated }: CreateVaul
   const isSubmitting = isWritePending || isConfirming;
   const explorerUrl = xLayerTestnet.blockExplorers?.default?.url;
 
-  return (
+  // Render through a portal to document.body: the dashboard mounts this
+  // modal inside a .sig-reveal ancestor, whose transform/will-change makes
+  // it the containing block for position:fixed descendants — on mobile
+  // that positioned the "fixed" backdrop relative to the page section
+  // instead of the viewport, pushing the modal partly off-screen and
+  // breaking its internal scrolling. The portal escapes that ancestor.
+  return createPortal(
     <div
       className="sig-modal-backdrop"
       role="dialog"
@@ -270,7 +285,7 @@ export function CreateVaultModal({ isOpen, onClose, onVaultCreated }: CreateVaul
             </div>
           ) : (
             /* Creation Form */
-            <form onSubmit={handleSubmit} className="sig-create-form">
+            <form id="create-vault-form" onSubmit={handleSubmit} className="sig-create-form">
               {/* Field 1: Beneficiary Address */}
               <div className="sig-form-group">
                 <label htmlFor="beneficiary" className="sig-form-label">
@@ -478,31 +493,39 @@ export function CreateVaultModal({ isOpen, onClose, onVaultCreated }: CreateVaul
                 </div>
               )}
 
-              {/* Submit Buttons */}
-              <div className="sig-form-actions">
-                <button
-                  type="button"
-                  className="sig-btn sig-btn-secondary sig-btn-sm"
-                  onClick={onClose}
-                  disabled={isSubmitting}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="sig-btn sig-btn-primary sig-btn-sm"
-                  disabled={isSubmitting}
-                >
-                  {isWritePending
-                    ? "Confirming in Wallet…"
-                    : isConfirming
-                    ? "Deploying Clone…"
-                    : "Authorize & Deploy Vault"}
-                </button>
-              </div>
             </form>
           )}
         </div>
+
+        {/* Persistent action bar: outside the scrollable body so Cancel /
+            Authorize & Deploy stay reachable on small viewports. The
+            submit button stays bound to the form via its form attribute. */}
+        {!isConfirmed && (
+          <div className="sig-modal-actions">
+            <div className="sig-form-actions">
+              <button
+                type="button"
+                className="sig-btn sig-btn-secondary sig-btn-sm"
+                onClick={onClose}
+                disabled={isSubmitting}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="create-vault-form"
+                className="sig-btn sig-btn-primary sig-btn-sm"
+                disabled={isSubmitting}
+              >
+                {isWritePending
+                  ? "Confirming in Wallet…"
+                  : isConfirming
+                  ? "Deploying Clone…"
+                  : "Authorize & Deploy Vault"}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Modal Footer */}
         <div className="sig-modal-footer">
@@ -512,6 +535,7 @@ export function CreateVaultModal({ isOpen, onClose, onVaultCreated }: CreateVaul
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

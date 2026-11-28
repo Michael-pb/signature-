@@ -1,0 +1,22 @@
+{
+  "network": "xlayerTestnet",
+  "vaultVersion": 2,
+  "deployVariant": "v2",
+  "chainId": 1952,
+  "factoryAddress": "0x9C8BEF449b5a3963D7B823f17f96698BE9DCc466",
+  "implementationAddress": "0x9AF72C6e5aA5f8c0912d795711734a911074A3D2",
+  "deployerAddress": "0xaba0713b64b288ff167dc10aadb242a25214efab",
+  "transactionHash": "0x1232ccc947f815b04737eb7b3b75891468bc0686d9dc377d7cbd2742ffc9442a",
+  "gasUsed": "2047002",
+  "blockNumber": 47317880,
+  "timestamp": 1795776717,
+  "deployedAt": "2026-11-27T10:52:04.847Z",
+  "gitCheckpoint": "1d35683d1ac5a27bc14aac9f2bafd8f973502e84",
+  "buildProfile": "default",
+  "compiler": {
+    "solcVersion": "0.8.34",
+    "optimizerEnabled": false,
+    "evmVersion": "osaka"
+  },
+  "notes": "Deployed on X Layer Testnet"
+}

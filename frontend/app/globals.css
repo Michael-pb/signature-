@@ -1707,6 +1707,11 @@ section[id] {
 .sig-modal-backdrop {
   position: fixed;
   inset: 0;
+  /* Explicit height with dynamic-viewport fallback chain: mobile Safari's
+     layout viewport can exceed the visible area, and older browsers lack
+     dvh entirely. */
+  height: 100vh;
+  height: 100dvh;
   z-index: 300;
   background: rgba(0, 0, 0, 0.75);
   backdrop-filter: blur(12px);
@@ -1714,7 +1719,9 @@ section[id] {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  /* Keep the card clear of notches, the home indicator, and browser chrome. */
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -1723,6 +1730,8 @@ section[id] {
 .sig-modal-card {
   width: 100%;
   max-width: 460px;
+  /* vh first as a fallback for browsers without dvh support. */
+  max-height: calc(100vh - 2rem);
   max-height: calc(100dvh - 2rem);
   margin: auto;
   background: var(--sig-surface-popover);
@@ -2438,7 +2447,46 @@ section[id] {
 /* ── Form Inputs & Create Vault Modal ────────────────────────────────── */
 .sig-modal-create-card {
   max-width: 520px;
+  max-height: calc(100vh - 2rem);
   max-height: calc(100dvh - 2rem);
+}
+
+/* Persistent modal action bar (Create Vault): a non-scrolling sibling of
+   .sig-modal-body, so the primary actions remain reachable while the body
+   scrolls independently. Sits above the info footer. */
+.sig-modal-actions {
+  flex-shrink: 0;
+  display: flex;
+  padding: 1rem 1.5rem;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  background: var(--sig-surface);
+  border-top: 1px solid var(--sig-border-subtle);
+}
+
+.sig-modal-actions .sig-form-actions {
+  flex: 1;
+  margin-top: 0;
+}
+
+/* Small screens and short (landscape) viewports: tighten modal spacing so
+   more of the dynamic viewport goes to the scrollable body. */
+@media (max-width: 560px), (max-height: 480px) {
+  .sig-modal-header {
+    padding: 1rem 1rem 0.75rem;
+  }
+
+  .sig-modal-body {
+    padding: 1rem;
+  }
+
+  .sig-modal-actions {
+    padding: 0.85rem 1rem;
+    padding-bottom: max(0.85rem, env(safe-area-inset-bottom));
+  }
+
+  .sig-modal-footer {
+    padding: 0.75rem 1rem;
+  }
 }
 
 .sig-create-form {

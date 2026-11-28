@@ -5,13 +5,20 @@ import { PatternWaves } from "./components/pattern-waves";
 import { SafetyNotice } from "./components/safety-notice";
 import { SignatureMotif } from "./components/signature-motif";
 import { VaultDashboard } from "./components/vault-dashboard";
-import { FACTORY_ADDRESS, VAULT_CONSTANTS } from "../lib/contracts/config";
+import { VAULT_CONSTANTS, getLegacyFactoryAddress, getV2FactoryAddress } from "../lib/contracts/config";
 import { useScrollReveal } from "../lib/hooks/use-scroll-reveal";
 import { formatDuration, shortenAddress } from "../lib/utils";
 import { xLayerTestnet } from "../lib/xlayer-testnet";
 
 export default function HomePage() {
   useScrollReveal();
+
+  // Factory status is reported per generation: the legacy v1 factory and
+  // the automatic-delivery v2 factory are configured independently, and
+  // each is shown with its own label (the deprecated single-address
+  // constant only ever reflected the legacy factory and was misleading).
+  const legacyFactoryAddress = getLegacyFactoryAddress(xLayerTestnet.id);
+  const v2FactoryAddress = getV2FactoryAddress(xLayerTestnet.id);
 
   return (
     <>
@@ -246,9 +253,15 @@ export default function HomePage() {
                 </dd>
               </div>
               <div>
-                <dt>Factory Configuration Status</dt>
+                <dt>Legacy V1 Factory (Manual Claim)</dt>
                 <dd className="sig-mono" style={{ fontSize: "0.8125rem" }}>
-                  {FACTORY_ADDRESS ? shortenAddress(FACTORY_ADDRESS) : "Pending Configuration (Toolchain mode)"}
+                  {legacyFactoryAddress ? shortenAddress(legacyFactoryAddress) : "Not configured"}
+                </dd>
+              </div>
+              <div>
+                <dt>Automatic-Delivery V2 Factory</dt>
+                <dd className="sig-mono" style={{ fontSize: "0.8125rem" }}>
+                  {v2FactoryAddress ? shortenAddress(v2FactoryAddress) : "Not configured"}
                 </dd>
               </div>
             </dl>
