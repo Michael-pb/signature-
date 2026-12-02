@@ -94,3 +94,46 @@ jobs:
           key: keeper-testnet-state-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             keeper-testnet-state-
+
+      - name: Guard - secret must derive the configured keeper address
+        env:
+          KEEPER_PRIVATE_KEY: ${{ secrets.KEEPER_PRIVATE_KEY }}
+          KEEPER_ADDRESS: ${{ vars.KEEPER_ADDRESS }}
+        run: |
+          node -e "
+          const { Wallet } = require('ethers');
+          if (!process.env.KEEPER_PRIVATE_KEY) { console.error('ABORT: KEEPER_PRIVATE_KEY secret is not configured'); process.exit(1); }
+          if (!process.env.KEEPER_ADDRESS) { console.error('ABORT: KEEPER_ADDRESS variable is not configured'); process.exit(1); }
+          const a = new Wallet(process.env.KEEPER_PRIVATE_KEY).address;
+          if (a.toLowerCase() !== process.env.KEEPER_ADDRESS.toLowerCase()) { console.error('ABORT: keeper address mismatch'); process.exit(1); }
+          console.log('keeper verified: ' + a);
+          "
+
+      - name: One-shot keeper cycle
+        env:
+          KEEPER_PRIVATE_KEY: ${{ secrets.KEEPER_PRIVATE_KEY }}
+          KEEPER_ONCE: "1"
+        run: npx hardhat run keeper/run-testnet.ts
+
+      - name: Snapshot state as artifact (backup for cache reseeding)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: keeper-testnet-state
+          path: |
+            keeper/vault-registry.testnet.json
+            keeper/keeper-state.testnet.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Run summary
+        if: always()
+        env:
+          KEEPER_ADDRESS: ${{ vars.KEEPER_ADDRESS }}
+        run: |
+          {
+            echo "## Keeper one-shot run";
+            echo "- chain: 1952 (X Layer Testnet) only";
+            echo "- keeper: $KEEPER_ADDRESS";
+            echo "- result: ${{ job.status }}";
+          } >> "$GITHUB_STEP_SUMMARY"
