@@ -1,0 +1,96 @@
+# SIGNATURE testnet keeper — one-shot GitHub Actions workflow.
+# Final design (2026-12-02, Olamide's direction): same-repo,
+# dispatch-only, repository secret + disposable testnet keeper key.
+#
+# - Lives on main (GitHub only dispatches workflows that exist on the
+#   default branch). Checks out the reviewed keeper commit by SHA —
+#   never a branch — so the job only ever executes reviewed code.
+# - KEEPER_PRIVATE_KEY is a repository secret belonging to a FRESH,
+#   DISPOSABLE Actions-only testnet wallet (created and added by
+#   Olamide; see keeper/ACTIONS_KEEPER.md). The Codespaces keeper's
+#   key is not in GitHub. The expected address is the KEEPER_ADDRESS
+#   repository variable; the guard aborts unless the secret derives
+#   exactly that address, and aborts if either value is unset.
+# - GitHub Free has no environment secrets/protection for private
+#   repos; the compensating controls are the disposable key (its
+#   blast radius is its own small testnet gas float — executeClaim
+#   can only pay stored beneficiaries), the pinned checkout, and the
+#   keeper's in-code chain guard (1952 only, 196 refused).
+# - State (registry + phases) round-trips via actions/cache under a
+#   unique per-run key with the keeper-testnet-state- restore prefix
+#   (cache entries are immutable; a fixed key would freeze state at
+#   run 1), plus a per-run artifact snapshot for reseeding.
+# - No schedule trigger. Adding one is a separate commit + approval.
+# - All third-party actions are pinned to full commit SHAs (resolved
+#   from GitHub's API 2026-12-01; release noted in comments).
+
+name: SIGNATURE testnet keeper (one-shot)
+
+# One cycle per run: discovery -> monitor -> deliver Claimable V2 vaults
+# on X Layer Testnet (1952) only. The keeper refuses chain 196 in code.
+# No schedule trigger in this file (dispatch-only). Pause: Actions tab
+# -> this workflow -> Disable workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signature-keeper-testnet
+  # cancel-in-progress: false means the RUNNING job is never cancelled.
+  # It does NOT queue every trigger: GitHub keeps at most ONE pending
+  # run per group, and a newer trigger REPLACES an earlier pending run
+  # (the replaced run never executes). Safe here — every run performs a
+  # full cycle from restored state — but do not rely on a specific
+  # dispatch surviving if you dispatch twice.
+  cancel-in-progress: false
+
+jobs:
+  keeper-once:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      # Hardcoded X Layer Testnet RPC (Olamide's call, 2026-12-02: no
+      # dispatch input, so no run can be pointed at another endpoint).
+      # The keeper also defaults to this URL when the variable is
+      # unset, and refuses any chain other than 1952 in code.
+      KEEPER_RPC_URL: "https://testrpc.xlayer.tech/terigon"
+    steps:
+      # PINNED CHECKOUT: the full SHA of the reviewed keeper commit on
+      # feature/signature-frontend-5a-rebuild. Never a branch name —
+      # the branch moves, the SHA does not. persist-credentials: false
+      # keeps the token out of the runner's git config after checkout.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: c7c96df37163f8a9021ffdacf159c1efe072def0
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.13.0"
+          cache: npm
+
+      # Install FIRST: the guard below needs `ethers` from node_modules,
+      # and the keeper run needs Hardhat. Without this step both fail
+      # on a fresh runner.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore keeper state (registry + phases)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          # These two paths are the keeper's own defaults, verified
+          # against keeper/testnet.ts (registryPath / statePath,
+          # lines 97-98) — so no KEEPER_REGISTRY_PATH /
+          # KEEPER_STATE_PATH overrides are needed; the runner's
+          # working directory is the repo root, as the keeper expects.
+          path: |
+            keeper/vault-registry.testnet.json
+            keeper/keeper-state.testnet.json
+          # Unique per run: cache entries are immutable, so a fixed key
+          # would freeze state at the first save. The restore prefix
+          # below fetches the most recently saved entry.
+          key: keeper-testnet-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            keeper-testnet-state-
