@@ -59,6 +59,7 @@ compromise is bounded by its own gas float (see "Security model").
 | `KEEPER_RPC_URL` | `https://testrpc.xlayer.tech/terigon` | X Layer Testnet RPC |
 | `KEEPER_FACTORY` | `0x9C8BEF449b5a3963D7B823f17f96698BE9DCc466` | V2 factory |
 | `KEEPER_DISCOVERY_FROM_BLOCK` | `47317880` | Discovery floor (factory deployment block) |
+| `KEEPER_DISCOVERY_BUDGET_BLOCKS` | `250000` | Max blocks scanned per cycle (≥ 100); a budget-stopped scan persists its watermark, reports itself incomplete, and resumes next cycle — with checkpoint saves every 250 chunks during the scan |
 | `KEEPER_REGISTRY_PATH` | `keeper/vault-registry.testnet.json` | Vault registry file |
 | `KEEPER_STATE_PATH` | `keeper/keeper-state.testnet.json` | Keeper state file |
 | `KEEPER_LOCK_PATH` | `keeper/keeper.testnet.lock` | Single-instance lock |

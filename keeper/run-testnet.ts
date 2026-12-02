@@ -87,9 +87,22 @@ async function main() {
         factory: cfg.factory,
         registry,
         fromBlockFloor: cfg.discoveryFromBlock,
+        maxBlocksPerScan: cfg.discoveryBudgetBlocks,
+        onProgress: (p) => {
+          log(
+            "info",
+            `Discovery progress: scanned to block ${p.scannedTo} of ${p.head} (${p.totalVaults} vaults so far)`,
+          );
+        },
       });
       for (const entry of scan.added) {
         log("info", `Discovered vault ${entry.vault} (owner ${entry.owner}, created block ${entry.createdBlock})`);
+      }
+      if (!scan.complete) {
+        log(
+          "warn",
+          `Discovery incomplete: scanned to block ${scan.scannedTo} of ${scan.head}; progress saved in the registry and the scan will resume from there next cycle. Vaults in the unscanned range are not monitored yet.`,
+        );
       }
 
       const vaults = registry.vaultAddresses();

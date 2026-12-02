@@ -52,6 +52,7 @@ export interface TestnetKeeperEnv {
   pollMs: number;
   once: boolean;
   feeSafetyMarginBps: number;
+  discoveryBudgetBlocks: bigint;
 }
 
 export function parseTestnetEnv(env: Record<string, string | undefined>): TestnetKeeperEnv {
@@ -89,6 +90,19 @@ export function parseTestnetEnv(env: Record<string, string | undefined>): Testne
   if (!Number.isInteger(pollMs) || pollMs < 1_000) {
     throw new Error(`KEEPER_POLL_MS must be an integer >= 1000, got: ${pollRaw}`);
   }
+  const budgetRaw = env.KEEPER_DISCOVERY_BUDGET_BLOCKS;
+  let discoveryBudgetBlocks = 250_000n;
+  if (budgetRaw !== undefined) {
+    if (!/^\d+$/.test(budgetRaw)) {
+      throw new Error(`KEEPER_DISCOVERY_BUDGET_BLOCKS must be a non-negative integer, got: ${budgetRaw}`);
+    }
+    discoveryBudgetBlocks = BigInt(budgetRaw);
+    if (discoveryBudgetBlocks < 100n) {
+      throw new Error(
+        `KEEPER_DISCOVERY_BUDGET_BLOCKS must be at least 100 (one discovery chunk), got: ${budgetRaw}`,
+      );
+    }
+  }
   return {
     privateKey: key as `0x${string}`,
     rpcUrl: env.KEEPER_RPC_URL ?? "https://testrpc.xlayer.tech/terigon",
@@ -100,6 +114,7 @@ export function parseTestnetEnv(env: Record<string, string | undefined>): Testne
     pollMs,
     once: env.KEEPER_ONCE === "1",
     feeSafetyMarginBps,
+    discoveryBudgetBlocks,
   };
 }
 

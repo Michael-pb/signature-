@@ -46,8 +46,13 @@ disposable key + pinned code + the contract's own limits (below).
   unique per-run key with a restore prefix (cache entries are
   immutable — a fixed key would freeze state at run 1), and every
   run also uploads a state snapshot artifact (30-day retention) for
-  manual reseeding. A cold cache costs one ~12-minute full rescan;
-  state loss costs time, never safety.
+  manual reseeding. Discovery checkpoints its watermark to the
+  registry file every 250 chunks during a scan and scans at most
+  `KEEPER_DISCOVERY_BUDGET_BLOCKS` (default 250,000) per run: a cold
+  scan from the factory floor (~434k blocks) completes across two
+  dispatches — each exits 0 inside the job timeout with its progress
+  cached — and later runs are incremental. An incomplete scan logs
+  itself as incomplete; it never claims the registry is current.
 
 ## Setup status
 

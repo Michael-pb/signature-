@@ -157,6 +157,38 @@ export interface DiscoveryScanOptions {
   chunkBlocks?: bigint;
   /** Chain head override for tests; defaults to the client's latest block. */
   headBlock?: bigint;
+  /**
+   * Persist progress (watermark + entries found so far) every N chunks
+   * during the scan, not only at the end. Default 250 chunks. A process
+   * killed mid-scan (e.g. a CI job timeout) then loses at most N-1 chunks
+   * of progress; the next scan resumes from the persisted watermark
+   * (minus the reorg lookback) and cannot miss a vault, because chunks
+   * are scanned in order and the watermark only ever advances past
+   * fully-fetched chunks.
+   */
+  checkpointEveryChunks?: number;
+  /**
+   * Maximum blocks to scan in this call. When the budget is exhausted
+   * before reaching the head, the scan stops cleanly: progress is
+   * persisted and the result reports `complete: false`. Undefined (the
+   * default) scans to the head. The runner sets a budget so a cold scan
+   * from the factory floor — ~434k blocks at the RPC's 100-block chunk
+   * cap, ~37 min sequentially — fits inside a bounded job across
+   * successive runs instead of being killed by a timeout.
+   */
+  maxBlocksPerScan?: bigint;
+  /** Progress callback: invoked at every checkpoint and once at the end. */
+  onProgress?: (info: DiscoveryProgress) => void;
+}
+
+export interface DiscoveryProgress {
+  scannedFrom: bigint;
+  /** Last fully scanned block at the time of the report. */
+  scannedTo: bigint;
+  head: bigint;
+  totalVaults: number;
+  /** True only when the scan reached the head. */
+  complete: boolean;
 }
 
 export interface DiscoveryScanResult {
@@ -164,6 +196,9 @@ export interface DiscoveryScanResult {
   totalVaults: number;
   scannedFrom: bigint;
   scannedTo: bigint;
+  head: bigint;
+  /** True only when the scan reached the head; false on a budget stop. */
+  complete: boolean;
 }
 
 /**
@@ -219,17 +254,36 @@ export async function scanForVaults(
 ): Promise<DiscoveryScanResult> {
   const lookback = opts.lookbackBlocks ?? 100n;
   const chunk = opts.chunkBlocks ?? 100n;
+  const checkpointEvery = Math.max(1, Math.floor(opts.checkpointEveryChunks ?? 250));
+  const budget = opts.maxBlocksPerScan;
   const head = opts.headBlock ?? (await opts.publicClient.getBlockNumber());
 
   const last = opts.registry.lastScannedBlock;
   let from = last === 0n ? opts.fromBlockFloor : last - lookback + 1n;
   if (from < opts.fromBlockFloor) from = opts.fromBlockFloor;
   if (from > head) {
-    return { added: [], totalVaults: opts.registry.size, scannedFrom: from, scannedTo: head };
+    return {
+      added: [],
+      totalVaults: opts.registry.size,
+      scannedFrom: from,
+      scannedTo: head,
+      head,
+      complete: true,
+    };
   }
 
   const added: RegistryEntry[] = [];
+  let scannedTo = from - 1n; // last fully scanned block
+  let chunksThisScan = 0;
+  let blocksThisScan = 0n;
+  let complete = false;
+
   for (let start = from; start <= head; start += chunk) {
+    // Budget check happens BEFORE a chunk, and never before the first
+    // chunk, so every scan makes progress even with a tiny budget.
+    if (budget !== undefined && blocksThisScan > 0n && blocksThisScan >= budget) {
+      break;
+    }
     const end = start + chunk - 1n > head ? head : start + chunk - 1n;
     const logs = await getLogsAdaptive(opts.publicClient, opts.factory, start, end);
     for (const log of logs) {
@@ -251,9 +305,50 @@ export async function scanForVaults(
       };
       if (opts.registry.add(entry)) added.push(entry);
     }
+    scannedTo = end;
+    chunksThisScan += 1;
+    blocksThisScan += end - start + 1n;
+    if (end >= head) {
+      complete = true;
+      break;
+    }
+    // Mid-scan checkpoint: persist the watermark and everything found so
+    // far, so a killed process resumes here instead of from the floor.
+    if (chunksThisScan % checkpointEvery === 0) {
+      opts.registry.setLastScannedBlock(scannedTo);
+      opts.registry.save();
+      opts.onProgress?.({
+        scannedFrom: from,
+        scannedTo,
+        head,
+        totalVaults: opts.registry.size,
+        complete: false,
+      });
+    }
   }
 
-  opts.registry.setLastScannedBlock(head);
+  // Final persist. On a budget stop the watermark is the last fully
+  // scanned chunk end — never the head — so `complete: false` is always
+  // backed by a truthful on-disk resume point.
+  if (complete) {
+    opts.registry.setLastScannedBlock(head);
+  } else if (scannedTo >= from) {
+    opts.registry.setLastScannedBlock(scannedTo);
+  }
   opts.registry.save();
-  return { added, totalVaults: opts.registry.size, scannedFrom: from, scannedTo: head };
+  opts.onProgress?.({
+    scannedFrom: from,
+    scannedTo: complete ? head : scannedTo,
+    head,
+    totalVaults: opts.registry.size,
+    complete,
+  });
+  return {
+    added,
+    totalVaults: opts.registry.size,
+    scannedFrom: from,
+    scannedTo: complete ? head : scannedTo,
+    head,
+    complete,
+  };
 }
