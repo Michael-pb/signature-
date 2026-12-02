@@ -53,10 +53,18 @@ disposable key + pinned code + the contract's own limits (below).
 ## Setup status
 
 - Keeper code + tests: committed on
-  `feature/signature-frontend-5a-rebuild` (suite: 134 passing).
-- Workflow: committed on `main`, checkout pinned to that keeper
-  commit. Updating the keeper later = a new reviewed commit + a
-  one-line pin change on `main`.
+  `feature/signature-frontend-5a-rebuild` (suite: 134 passing),
+  commit `c7c96df37163f8a9021ffdacf159c1efe072def0`.
+- Workflow: prepared and validated, checkout pinned to that keeper
+  commit — but **not yet on `main`**. Landing it needs one manual
+  step by Olamide (GitHub web/app, ~2 minutes): the Muse GitHub App
+  cannot write workflow files (GitHub reserves `.github/workflows/`
+  changes for integrations holding the workflows permission, which
+  the App does not have — its push was refused with 403). Steps:
+  repo → `main` branch → Add file → Create new file → name it
+  `.github/workflows/keeper-testnet.yml` → paste the exact content
+  supplied by mido → commit to `main`. Updating the keeper later =
+  a new reviewed commit + a one-line pin change on `main`.
 - **Remaining setup is Olamide's, from his phone (GitHub app/web):**
   1. Create a fresh testnet wallet (any wallet app), fund it with a
      small amount of testnet OKB.
