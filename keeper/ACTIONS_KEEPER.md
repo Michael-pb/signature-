@@ -20,9 +20,8 @@ disposable key + pinned code + the contract's own limits (below).
 
 - **Chain 1952 only.** `keeper/testnet.ts` (`assertChainAllowed`)
   allows 1952 and refuses 196 (mainnet) and every other chain with an
-  explicit error. The default RPC is the testnet endpoint, and the
-  workflow resolves the RPC with an `||` fallback so it is never
-  empty.
+  explicit error. The workflow hardcodes the testnet RPC endpoint —
+  there is no dispatch input, so no run can be pointed elsewhere.
 - **Automatic discovery.** Every run scans `VaultCreated` events from
   the V2 factory (floor block 47,317,880). Newly created V2 vaults
   are found with no manual address updates.
@@ -79,9 +78,8 @@ disposable key + pinned code + the contract's own limits (below).
 ## Manual trigger
 
 Actions tab → "SIGNATURE testnet keeper (one-shot)" → **Run
-workflow** (from `main`). Optional input: a custom RPC URL — used
-for the negative test (a mainnet RPC must be refused by the keeper
-in the logs; no transaction is possible).
+workflow** (from `main`). There are no inputs: the RPC endpoint is
+hardcoded to X Layer Testnet in the workflow.
 
 ## Pause
 
@@ -126,9 +124,11 @@ environment value.)
   submission for any already-delivered/empty vault, exit 0, keeper
   address + chain 1952 in logs, state snapshotted. A second dispatch
   must restore from cache and finish fast (proves the round-trip).
-- **Stage 2 — negative proof (dispatch):** dispatch with the X Layer
-  **mainnet** RPC. Expect: refusal of chain 196 in the logs, non-zero
-  exit, no transaction.
+- **Stage 2 — negative proof (by test suite):** the dispatch-level
+  mainnet-RPC test was dropped when the RPC input was removed
+  (2026-12-02). Chain refusal is covered by the committed suite
+  (`test/KeeperTestnet.ts` asserts 196 and every non-1952 chain are
+  refused) and the in-code guard itself.
 - **Stage 3 — live delivery (dispatch):** the team creates a fresh
   demo vault (600 s / 300 s, 0.01 OKB, beneficiary `0xb754…0323`) —
   creation and funding are team-side and separately approved. After
