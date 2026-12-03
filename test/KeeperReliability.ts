@@ -258,4 +258,163 @@ describe("eth_getLogs 100-block cap (Milestone 9.2.1)", function () {
     assert.equal(st?.phase, "delivered");
     assert.equal(st?.deliveredAmount, AMOUNT.toString());
   });
+
+  it("delivery-event search stops at its backward bound and labels the vault empty (Stage 1)", async function () {
+    // Live failure (Actions runs #2/#3, 2026-12-03): the search ran back to
+    // block 0 — ~3,470 chunks for an event ~347k blocks behind the head —
+    // and pushed the run past the 30-minute timeout. With the 50,000-block
+    // bound the search must stop after 500 requests even when no event is
+    // found, and the 0-balance vault is labelled "empty" (terminal) without
+    // ever submitting.
+    let writes = 0;
+    let calls = 0;
+    let minFrom = 200_000n;
+    const publicClient = {
+      getChainId: async () => 1952,
+      readContract: async ({ functionName }: { functionName: string }) =>
+        functionName === "status" ? 2 : BEN,
+      getBalance: async ({ address }: { address: Address }) =>
+        address === VAULT ? 0n : 10n ** 18n,
+      getBlockNumber: async () => 200_000n,
+      getLogs: async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) => {
+        if (toBlock - fromBlock + 1n > 100n) {
+          throw new Error("block range greater than 100 max");
+        }
+        calls += 1;
+        if (fromBlock < minFrom) minFrom = fromBlock;
+        return []; // event sits at block 995, far below the 150,000 floor
+      },
+    };
+    const walletClient = {
+      account: { address: KEEPER_ADDR },
+      writeContract: async () => {
+        writes += 1;
+        throw new Error("must not submit for an empty vault");
+      },
+    };
+    const statePath = join(mkdtempSync(join(tmpdir(), "keeper-evbound-")), "state.json");
+    const keeper = new Keeper({
+      publicClient: publicClient as unknown as PublicClient,
+      walletClient: walletClient as unknown as WalletClient,
+      vaults: [VAULT],
+      statePath,
+      expectedChainId: 1952,
+      logger: () => {},
+    });
+    await keeper.tick();
+    assert.equal(writes, 0);
+    assert.equal(calls, 500); // exactly the 50,000-block bound in 100-block chunks
+    assert.equal(minFrom, 150_001n); // never scanned below head - 50,000
+    const st = keeper.getState(VAULT);
+    assert.equal(st?.phase, "empty");
+  });
+
+  it("delivery-event search still finds an event inside its backward bound", async function () {
+    let writes = 0;
+    let calls = 0;
+    const publicClient = {
+      getChainId: async () => 1952,
+      readContract: async ({ functionName }: { functionName: string }) =>
+        functionName === "status" ? 2 : BEN,
+      getBalance: async ({ address }: { address: Address }) =>
+        address === VAULT ? 0n : 10n ** 18n,
+      getBlockNumber: async () => 200_000n,
+      getLogs: async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) => {
+        if (toBlock - fromBlock + 1n > 100n) {
+          throw new Error("block range greater than 100 max");
+        }
+        calls += 1;
+        if (fromBlock <= 195_000n && 195_000n <= toBlock) {
+          return [{ args: { triggeredBy: KEEPER_ADDR, beneficiary: BEN, amount: AMOUNT } }];
+        }
+        return [];
+      },
+    };
+    const walletClient = {
+      account: { address: KEEPER_ADDR },
+      writeContract: async () => {
+        writes += 1;
+        throw new Error("must not submit for an already-delivered vault");
+      },
+    };
+    const statePath = join(mkdtempSync(join(tmpdir(), "keeper-evinbound-")), "state.json");
+    const keeper = new Keeper({
+      publicClient: publicClient as unknown as PublicClient,
+      walletClient: walletClient as unknown as WalletClient,
+      vaults: [VAULT],
+      statePath,
+      expectedChainId: 1952,
+      logger: () => {},
+    });
+    await keeper.tick();
+    assert.equal(writes, 0);
+    assert.equal(calls, 51); // event 5,000 blocks back, in the chunk ending at 195,000
+    const st = keeper.getState(VAULT);
+    assert.equal(st?.phase, "delivered");
+    assert.equal(st?.deliveredAmount, AMOUNT.toString());
+  });
+
+  it("a vault labelled empty (event outside the search window) still delivers when later funded (Stage 1)", async function () {
+    // Regression guard for the bounded search: labelling a Claimable,
+    // empty vault "empty" must not permanently disable delivery. If funds
+    // arrive later (e.g. forced OKB into an already-Claimable vault), the
+    // terminal phase re-arms and the keeper delivers to the stored
+    // beneficiary exactly as it would for a never-labelled vault.
+    let vaultBalance = 0n;
+    let benBalance = 0n;
+    let writes = 0;
+    const event = deliveryLog(KEEPER_ADDR, BEN, AMOUNT);
+    const publicClient = {
+      getChainId: async () => 1952,
+      readContract: async ({ functionName }: { functionName: string }) =>
+        functionName === "status" ? 2 : BEN,
+      getBalance: async ({ address }: { address: Address }) => {
+        if (address === VAULT) return vaultBalance;
+        if (address === BEN) return benBalance;
+        return 10n ** 18n;
+      },
+      getBlockNumber: async () => 200_000n,
+      getLogs: async ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) => {
+        if (toBlock - fromBlock + 1n > 100n) {
+          throw new Error("block range greater than 100 max");
+        }
+        return []; // any historical delivery event is outside the window
+      },
+      simulateContract: async () => ({ request: {} }),
+      getTransactionCount: async () => 0,
+      waitForTransactionReceipt: async () => {
+        vaultBalance = 0n;
+        benBalance += AMOUNT;
+        return { status: "success", logs: [event] };
+      },
+    };
+    const walletClient = {
+      account: { address: KEEPER_ADDR },
+      writeContract: async () => {
+        writes += 1;
+        return TX_HASH;
+      },
+    };
+    const statePath = join(mkdtempSync(join(tmpdir(), "keeper-rearm-")), "state.json");
+    const keeper = new Keeper({
+      publicClient: publicClient as unknown as PublicClient,
+      walletClient: walletClient as unknown as WalletClient,
+      vaults: [VAULT],
+      statePath,
+      expectedChainId: 1952,
+      logger: () => {},
+      feeEstimator: async () => CHEAP_FEE,
+    });
+    // Tick 1: Claimable and empty, no event inside the window -> "empty".
+    await keeper.tick();
+    assert.equal(writes, 0);
+    assert.equal(keeper.getState(VAULT)?.phase, "empty");
+    // Funds arrive later; the next tick must re-arm and deliver.
+    vaultBalance = AMOUNT;
+    await keeper.tick();
+    assert.equal(writes, 1);
+    const st = keeper.getState(VAULT);
+    assert.equal(st?.phase, "delivered");
+    assert.equal(st?.deliveredAmount, AMOUNT.toString());
+  });
 });

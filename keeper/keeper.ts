@@ -229,6 +229,16 @@ export interface KeeperConfig {
 
 const DEFAULT_RETRY_DELAY_MS = 60_000;
 
+/**
+ * Backward window for the delivery-event search (Stage 1, 2026-12-03).
+ * 50,000 blocks = 500 eth_getLogs requests at the 100-block RPC cap, about
+ * 4 minutes at observed runner latency. The search only runs for a Claimable
+ * vault with a 0 balance, which submits nothing either way, so stopping at
+ * the window floor only affects the saved phase label ("empty" vs
+ * "delivered") — and that phase is terminal, so later ticks skip the search.
+ */
+const DELIVERY_SEARCH_MAX_BLOCKS = 50_000n;
+
 function shortError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
   // viem errors are verbose; keep the first meaningful line for the state file.
@@ -480,10 +490,23 @@ export class Keeper {
       // X Layer testnet RPC rejects eth_getLogs ranges above 100 blocks, so
       // a single from-block-0 request would always fail there. Deliveries
       // are rare, so the backward scan normally exits on a recent chunk.
+      //
+      // BOUNDED window (Stage 1, 2026-12-03): the scan used to run back to
+      // block 0, one request per 100 blocks, and its cost grows with the
+      // chain. With the delivery event ~347k blocks behind the head, the
+      // search alone took ~29 min and pushed GitHub Actions runs past the
+      // 30-minute timeout, cancelling the job before the state cache could
+      // save — so every dispatch cold-scanned from the floor again. The bound
+      // is safe: this search only runs for a Claimable vault with a 0 balance,
+      // which submits nothing either way, so stopping early only labels the
+      // vault "empty" instead of "delivered". That phase is terminal and
+      // later ticks skip the search entirely.
       const head = await this.publicClient.getBlockNumber();
       const CHUNK = 100n;
-      for (let end = head; end >= 0n; end -= CHUNK) {
-        const from = end - CHUNK + 1n > 0n ? end - CHUNK + 1n : 0n;
+      const floor =
+        head > DELIVERY_SEARCH_MAX_BLOCKS ? head - DELIVERY_SEARCH_MAX_BLOCKS : 0n;
+      for (let end = head; end > floor; end -= CHUNK) {
+        const from = end - CHUNK + 1n > floor ? end - CHUNK + 1n : floor;
         const logs = (await this.publicClient.getLogs({
           address: vault,
           event: {
