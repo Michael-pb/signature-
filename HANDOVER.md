@@ -2,6 +2,43 @@
 
 ---
 
+## Status Update — 2026-12-04 (supersedes stale statements in §7, §9 and §11)
+
+Sections 7, 9 and 11 were written before the events below and are
+superseded wherever they conflict with this update.
+
+- **7.6C–7.6F are complete and committed** on
+  `feature/signature-frontend-5a-rebuild` (contract, keeper, frontend).
+- **V2 is deployed** on X Layer Testnet (2026-11-27): factory
+  `0x9C8BEF449b5a3963D7B823f17f96698BE9DCc466`, implementation
+  `0x9AF72C6e5aA5f8c0912d795711734a911074A3D2`; record in
+  `deployments/xlayer-testnet-v2.json`. The v1 factory and vault are
+  untouched, and the v1 record is preserved byte-for-byte.
+- **Keeper (Milestones 9.1–9.2.1) is complete.** Milestone 9.2 executed
+  a real testnet delivery of 0.01 OKB to the beneficiary
+  (tx `0xd8ea83ca12c528e5a827d29b368a85083e37fda3cfb4571655b0a2cd41e44662`,
+  verified on-chain).
+- **The GitHub Actions one-shot keeper is live** on `main`
+  (dispatch-only, pinned checkout, disposable keeper wallet, guard
+  step). The cache checkpoint round-trip is proven live (Runs #4/#5):
+  state saves and restores across runs and discovery resumes from its
+  watermark. At 2026-12-04 the watermark is block 47,817,779 with
+  ~134,887 blocks left to the head — one more bounded cycle completes
+  historical discovery. Full test suite: **142 passing** at commit
+  `126dca5791c29c740d45e822b68a69c32a6713ac`.
+- **§8 open item resolved:** the deployed V2 vault's stored beneficiary
+  was read on-chain on 2026-12-04 — it is
+  `0xb754d46A605acBeB963A972CfE74662D9AED0323`, as intended. The vault
+  is Claimable with a 0 balance (its funds were delivered in 9.2).
+- **Remaining before the 7 Dec 2026 deadline:** one dispatch to finish
+  discovery; a fresh-vault end-to-end delivery proof through the
+  Actions keeper; an optional keeper schedule (separate approval).
+  TapeOut remains advisory only — the verifier code and tests are
+  complete, and circuit publication has **not** been performed (it
+  requires separate authorization and a small BEM/OKB spend).
+
+---
+
 ## 1. Project Overview
 - **What SIGNATURE does:** SIGNATURE is an inactivity‑triggered contingency vault. The vault’s owner must periodically _check‑in_. If the owner misses the required check‑in and the subsequent grace period, the vault balance is delivered to the designated **beneficiary** automatically (v2: anyone may trigger `executeClaim()`; the contract always pays the stored beneficiary — see §4). Legacy v1 vaults keep the original beneficiary-claim flow. The contract never reverts funds back to the owner automatically.
 - **Target users / core problem:** Developers and researchers who need a programmable safety net for native OKB, ensuring assets can be recovered by a trusted beneficiary when the owner becomes inactive.
