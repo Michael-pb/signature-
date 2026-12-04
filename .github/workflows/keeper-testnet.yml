@@ -19,7 +19,13 @@
 # - State (registry + phases) round-trips via actions/cache under a
 #   unique per-run key with the keeper-testnet-state- restore prefix
 #   (cache entries are immutable; a fixed key would freeze state at
-#   run 1), plus a per-run artifact snapshot for reseeding.
+#   run 1), plus a per-run artifact snapshot for reseeding. Restore
+#   and save are SEPARATE steps: the combined action saves in a
+#   post-job step, which does not survive a job cancellation — in
+#   runs #2/#3 the 30-minute timeout cancelled the job and the
+#   checkpoint never persisted, so every dispatch cold-scanned from
+#   the floor. The explicit save step below runs under if: always()
+#   in the normal step sequence instead (Stage 1 fix, 2026-12-03).
 # - No schedule trigger. Adding one is a separate commit + approval.
 # - All third-party actions are pinned to full commit SHAs (resolved
 #   from GitHub's API 2026-12-01; release noted in comments).
@@ -63,7 +69,7 @@ jobs:
       # keeps the token out of the runner's git config after checkout.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: d4bf129e25e7f63c3a17c8dc367c27aa4980cc70
+          ref: 126dca5791c29c740d45e822b68a69c32a6713ac
           persist-credentials: false
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -78,7 +84,7 @@ jobs:
         run: npm ci
 
       - name: Restore keeper state (registry + phases)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           # These two paths are the keeper's own defaults, verified
           # against keeper/testnet.ts (registryPath / statePath,
@@ -114,6 +120,25 @@ jobs:
           KEEPER_PRIVATE_KEY: ${{ secrets.KEEPER_PRIVATE_KEY }}
           KEEPER_ONCE: "1"
         run: npx hardhat run keeper/run-testnet.ts
+
+      # Explicit save as a NORMAL step (see the header note): the
+      # combined cache action's post-job save never ran when the job
+      # was cancelled at the 30-minute timeout, which is why the
+      # discovery checkpoint did not persist across runs #2/#3.
+      # if: always() puts this step in the same cancellation window
+      # the artifact snapshot and run summary already proved they
+      # complete in (both succeeded after the timeout in runs #2/#3);
+      # the payload is two small JSON files, saved in seconds, well
+      # inside GitHub's post-cancellation grace period. The key is
+      # the same unique per-run key the restore step targeted.
+      - name: Save keeper state (registry + phases)
+        if: always()
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            keeper/vault-registry.testnet.json
+            keeper/keeper-state.testnet.json
+          key: keeper-testnet-state-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Snapshot state as artifact (backup for cache reseeding)
         if: always()
