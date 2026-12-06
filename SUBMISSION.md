@@ -99,7 +99,8 @@ for the submission because the integration is advisory by design.
 
 ## Demo walkthrough
 
-1. **Dashboard:** open the frontend (Next.js, wallet on X Layer
+1. **Dashboard:** open the live frontend at
+   https://trysignature.vercel.app (Next.js, wallet on X Layer
    Testnet 1952). The dashboard lists the legacy V1 vault (manual
    claim) and the V2 vault labeled "Automatic Delivery v2".
 2. **Vault state:** the demo V2 vault shows Claimable; its 0.01 OKB
@@ -115,11 +116,14 @@ for the submission because the integration is advisory by design.
 4. **TapeOut panel:** the frontend's verifier view shows the vault
    status mapped to the TapeOut status byte and the netlist integrity
    check against the pinned hashes.
-5. *(Optional live delivery, needs a fresh funded demo vault and one
-   dispatch: create a V2 vault with 600 s / 300 s periods funded with
-   0.01 OKB, wait ~15 minutes, dispatch the keeper, and watch it
-   simulate, submit `executeClaim()`, and deliver the full balance to
-   the beneficiary.)*
+5. **Live unattended delivery (completed 2026-12-06):** a fresh V2
+   vault (`0x6dFd687433997E89B316ef42E94A713AF5Bc580d`, 600 s / 300 s,
+   funded with 0.01 OKB) became Claimable and was delivered to its
+   beneficiary (`0x9fF7497aF96dDA03743e038421c03c0F26bC2E9B`) by the
+   keeper with no human involvement — tx
+   `0x7514532cd32cf98278fc2a90513eeedd029657664213e18587efe27cc1bb9e82`
+   (block 48,062,679): beneficiary 0 → 0.01 OKB, vault → 0,
+   `InheritanceDelivered` emitted.
 
 ## Test and verification evidence
 
@@ -136,12 +140,20 @@ for the submission because the integration is advisory by design.
   matching the keeper registry; the Actions keeper completed its
   cache checkpoint round-trip across runs and finished historical
   discovery with no transactions submitted (keeper nonce 0).
+- **Live verification (2026-12-06):** the scheduled keeper workflow
+  is live on main (`*/15` cron plus dispatch); a keeper cycle
+  delivered the fresh acceptance vault in step 5 end-to-end and the
+  result was verified from chain state and the delivery event; the
+  frontend was redeployed with no manual delivery action (Delivered
+  derives only from the on-chain `InheritanceDelivered` event).
 
 ## Known limitations and future improvements
 
-- Keeper runs on dispatch (a schedule is a small, separately approved
-  workflow change); GitHub Free cache evicts after 7 idle days, with
-  the artifact snapshot as reseed.
+- The keeper schedule (`*/15`) is live in the workflow; GitHub's
+  scheduler is best-effort, so cycles are additionally fired through
+  the GitHub API by an external dispatcher holding a repo-scoped,
+  Actions-only token. GitHub Free cache evicts after 7 idle days,
+  with the artifact snapshot as reseed.
 - A professional audit and explorer source verification are future
   work, as is a mainnet deployment decision after audit.
 - TapeOut circuit publication (optional, advisory layer) remains a
