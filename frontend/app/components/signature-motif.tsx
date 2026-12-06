@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 /**
  * Interactive 3D Digital Identity & Signature Card.
@@ -10,64 +10,19 @@ import { useEffect, useRef, useState } from "react";
  *   subtle specular lighting, and perspective.
  * - Interactive 3D tilt tracking pointer movement with smooth spring-back on exit.
  * - Tactile static 3D resting angle for touch devices.
- * - Scroll-triggered stroke drawing animation: waits approximately 2 seconds AFTER
- *   the card enters the viewport before drawing the signature naturally.
- * - Respects prefers-reduced-motion: renders completed signature without delay or tilt.
+ * - Continuous stroke drawing animation: the signature draws itself over exactly
+ *   3 seconds and immediately redraws in an endless loop (pure CSS, starts on
+ *   first paint — the card itself has no entrance animation or delay).
+ * - Respects prefers-reduced-motion: renders the completed signature statically.
  */
 const RESTING_TILT = { rotX: 2, rotY: -3, glareX: 50, glareY: 50, active: false };
 
 export function SignatureMotif() {
   const [tilt, setTilt] = useState(RESTING_TILT);
-  const [strokeStatus, setStrokeStatus] = useState<"waiting" | "delaying" | "animating" | "drawn">("waiting");
 
   const cardRef = useRef<HTMLDivElement>(null);
   const isInteractingRef = useRef(false);
   const activePointerIdRef = useRef<number | null>(null);
-  const hasTriggeredRef = useRef(false);
-  const delayTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const drawTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Scroll-triggered signature drawing with 2-second delay
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReducedMotion) {
-      setStrokeStatus("drawn");
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !hasTriggeredRef.current) {
-          hasTriggeredRef.current = true;
-          observer.disconnect();
-
-          setStrokeStatus("delaying");
-          // Wait approximately 2 seconds after becoming visible before starting stroke drawing
-          delayTimerRef.current = setTimeout(() => {
-            setStrokeStatus("animating");
-            drawTimerRef.current = setTimeout(() => {
-              setStrokeStatus("drawn");
-            }, 2200);
-          }, 2000);
-        }
-      },
-      {
-        threshold: 0.25,
-      }
-    );
-
-    if (cardRef.current) {
-      observer.observe(cardRef.current);
-    }
-
-    return () => {
-      observer.disconnect();
-      if (delayTimerRef.current) clearTimeout(delayTimerRef.current);
-      if (drawTimerRef.current) clearTimeout(drawTimerRef.current);
-    };
-  }, []);
 
   const updateTilt = (clientX: number, clientY: number) => {
     const card = cardRef.current;
@@ -149,8 +104,6 @@ export function SignatureMotif() {
     }
   };
 
-  const isDrawn = strokeStatus === "animating" || strokeStatus === "drawn";
-
   return (
     <div className="sig-motif-wrapper" aria-hidden="true">
       <div
@@ -195,7 +148,7 @@ export function SignatureMotif() {
               viewBox="0 0 340 110"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
-              className={`sig-motif-svg ${isDrawn ? "sig-motif-drawn" : ""}`}
+              className="sig-motif-svg"
             >
               {/* Background guide lines representing formal document rule lines */}
               <line x1="20" y1="85" x2="320" y2="85" stroke="var(--sig-border)" strokeWidth="1" strokeDasharray="3 3" />
@@ -204,6 +157,7 @@ export function SignatureMotif() {
               {/* Hand-drawn signature path with flourish and terminal dot */}
               <path
                 d="M 35,75 C 45,35 60,18 70,24 C 80,30 65,85 55,88 C 45,90 55,60 78,55 C 95,50 115,58 125,50 C 135,42 128,70 140,68 C 152,65 160,42 170,40 C 180,38 185,62 195,60 C 205,58 220,30 230,26 C 242,22 235,72 250,70 C 265,68 285,45 305,48 C 315,50 310,75 300,82 C 285,92 240,95 210,93 C 180,91 140,88 115,86"
+                pathLength={1}
                 stroke="var(--sig-mint)"
                 strokeWidth="2.4"
                 strokeLinecap="round"
@@ -213,6 +167,7 @@ export function SignatureMotif() {
               {/* Secondary flourish cross stroke */}
               <path
                 d="M 60,52 C 105,48 180,42 245,46"
+                pathLength={1}
                 stroke="var(--sig-mint)"
                 strokeWidth="1.6"
                 strokeLinecap="round"

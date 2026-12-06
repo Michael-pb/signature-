@@ -558,6 +558,15 @@ a {
   }
 }
 
+/* Single-column layouts only (below the desktop two-column breakpoint):
+   the signature card appears before the headline content. The desktop
+   two-column order is unchanged. */
+@media (max-width: 899px) {
+  .sig-hero-visual {
+    order: -1;
+  }
+}
+
 .sig-hero-eyebrow {
   display: inline-flex;
   align-items: center;
@@ -1095,38 +1104,89 @@ a {
   height: 100%;
 }
 
-/* Stroke drawing animation (triggered 2s after scroll into view) */
+/* Stroke drawing animation: continuous loop — one complete drawing takes
+   exactly 3s, then immediately redraws with no pause. Starts on first paint;
+   the card itself has no entrance animation or delay. Paths use
+   pathLength={1}, so dash values are normalized (1 = full path length). */
 .sig-motif-stroke-main {
-  stroke-dasharray: 800;
-  stroke-dashoffset: 800;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
   opacity: 0;
-  transition: stroke-dashoffset 2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+  animation: sig-motif-draw-main 3s ease-in-out infinite;
 }
 
 .sig-motif-stroke-cross {
-  stroke-dasharray: 200;
-  stroke-dashoffset: 200;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
   opacity: 0;
-  transition: stroke-dashoffset 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.6s, opacity 0.2s ease 0.6s;
+  animation: sig-motif-draw-cross 3s ease-in-out infinite;
 }
 
 .sig-motif-dot {
   opacity: 0;
-  transition: opacity 0.4s ease 1.8s;
+  animation: sig-motif-dot 3s linear infinite;
 }
 
-.sig-motif-drawn .sig-motif-stroke-main {
-  stroke-dashoffset: 0;
-  opacity: 1;
+@keyframes sig-motif-draw-main {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  70% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
 }
 
-.sig-motif-drawn .sig-motif-stroke-cross {
-  stroke-dashoffset: 0;
-  opacity: 1;
+@keyframes sig-motif-draw-cross {
+  0%,
+  62% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  66% {
+    opacity: 1;
+  }
+  90% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
 }
 
-.sig-motif-drawn .sig-motif-dot {
-  opacity: 1;
+@keyframes sig-motif-dot {
+  0%,
+  90% {
+    opacity: 0;
+  }
+  97%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sig-motif-stroke-main,
+  .sig-motif-stroke-cross {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  .sig-motif-dot {
+    animation: none;
+    opacity: 1;
+  }
 }
 
 .sig-motif-footer {
