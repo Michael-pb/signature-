@@ -558,15 +558,6 @@ a {
   }
 }
 
-/* Single-column layouts only (below the desktop two-column breakpoint):
-   the signature card appears before the headline content. The desktop
-   two-column order is unchanged. */
-@media (max-width: 899px) {
-  .sig-hero-visual {
-    order: -1;
-  }
-}
-
 .sig-hero-eyebrow {
   display: inline-flex;
   align-items: center;
@@ -582,6 +573,33 @@ a {
   text-transform: uppercase;
   color: var(--sig-mint);
   margin-bottom: max(5cm, 190px);
+}
+
+/* Mobile-only eyebrow instance: rendered as a hero-grid item above the
+   signature card on single-column layouts. Hidden on desktop, where the
+   in-content eyebrow above is the one shown. */
+.sig-hero-eyebrow-mobile {
+  display: none;
+}
+
+/* Single-column layouts only (below the desktop two-column breakpoint):
+   eyebrow first, then the signature card, then the headline content.
+   The desktop two-column order is unchanged. */
+@media (max-width: 899px) {
+  .sig-hero-eyebrow-mobile {
+    display: inline-flex;
+    order: -2;
+    justify-self: start;
+    margin-bottom: 0;
+  }
+
+  .sig-hero-visual {
+    order: -1;
+  }
+
+  .sig-hero-content .sig-hero-eyebrow {
+    display: none;
+  }
 }
 
 .sig-hero-title {

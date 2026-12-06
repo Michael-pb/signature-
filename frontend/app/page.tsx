@@ -50,6 +50,14 @@ export default function HomePage() {
         {/* ── Section 1: Editorial Hero ───────────────────────────────────── */}
         <section id="overview" className="sig-hero sig-reveal sig-reveal-visible" aria-labelledby="hero-heading">
           <div className="sig-hero-grid sig-hero-grid-elevated">
+            {/* Mobile-only eyebrow: on single-column layouts it sits above
+                the signature card (the in-content eyebrow is hidden there).
+                Desktop renders the in-content eyebrow only. */}
+            <div className="sig-hero-eyebrow sig-hero-eyebrow-mobile">
+              <span className="dot dot-mint" aria-hidden="true" />
+              <span>X Layer Testnet · Contingency Protocol</span>
+            </div>
+
             {/* Left Column: Headline & Intent */}
             <div className="sig-hero-content">
               <div className="sig-hero-eyebrow">
