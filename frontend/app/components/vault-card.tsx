@@ -31,7 +31,6 @@ export function VaultCard({ vaultAddress, onRefreshNeeded, deliveryMode = "autom
     deposit,
     withdraw,
     setBeneficiary,
-    executeClaim,
     claimLegacy,
     isWritePending,
     isConfirming,
@@ -119,8 +118,10 @@ export function VaultCard({ vaultAddress, onRefreshNeeded, deliveryMode = "autom
   } else if (status === VaultStatus.Claimable) {
     countdownLabel = isLegacy
       ? "Deadlines elapsed · Available for Beneficiary Claim"
-      : "Deadlines elapsed · Ready for automatic delivery to the beneficiary";
-    countdownBadgeClass = "sig-badge-claimable";
+      : vault.delivery
+        ? `Delivered to the beneficiary · ${formatOkb(vault.delivery.amount)}`
+        : "Deadlines elapsed · Ready for automatic delivery to the beneficiary";
+    countdownBadgeClass = vault.delivery ? "sig-badge-delivered" : "sig-badge-claimable";
   }
 
   // Action Handlers
@@ -196,18 +197,6 @@ export function VaultCard({ vaultAddress, onRefreshNeeded, deliveryMode = "autom
     }
   };
 
-  // v2: permissionless delivery trigger. No recipient is ever supplied —
-  // the contract pays the stored beneficiary; the caller only pays gas.
-  const handleExecuteClaimSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
-    try {
-      await executeClaim(vaultAddress);
-    } catch {
-      // Error in state
-    }
-  };
-
   return (
     <div className="sig-vault-card">
       {/* Header Row: Vault Address & Status Badge */}
@@ -247,7 +236,13 @@ export function VaultCard({ vaultAddress, onRefreshNeeded, deliveryMode = "autom
               Grace Period
             </span>
           )}
-          {status === VaultStatus.Claimable && (
+          {status === VaultStatus.Claimable && vault.delivery && (
+            <span className="sig-badge sig-badge-delivered">
+              <span className="dot dot-mint" aria-hidden="true" />
+              Delivered
+            </span>
+          )}
+          {status === VaultStatus.Claimable && !vault.delivery && (
             <span className="sig-badge sig-badge-claimable">
               <span className="dot dot-claimable" aria-hidden="true" />
               Claimable
@@ -485,40 +480,6 @@ export function VaultCard({ vaultAddress, onRefreshNeeded, deliveryMode = "autom
         </form>
       )}
 
-      {!isLegacy && activeAction === "claim" && (
-        <form onSubmit={handleExecuteClaimSubmit} className="sig-vault-action-drawer">
-          <div className="sig-drawer-header">
-            <span className="sig-drawer-title">Automatic Delivery to Beneficiary</span>
-            <button type="button" className="sig-drawer-close" onClick={() => setActiveAction(null)}>✕</button>
-          </div>
-          <div className="sig-drawer-body">
-            <span className="sig-form-help" style={{ marginBottom: "0.5rem", display: "block" }}>
-              This vault pays its full balance ({vault.balance !== undefined ? formatOkb(vault.balance) : "0 OKB"}) to the
-              stored beneficiary below. The recipient is fixed by the contract and cannot be changed by the caller.
-              Anyone may trigger the delivery — you only pay the transaction gas. The beneficiary receives the funds
-              without submitting a transaction or paying gas.
-            </span>
-            <span className="sig-form-help" style={{ marginBottom: "0.5rem", display: "block" }}>
-              Beneficiary: <span className="sig-mono">{vault.beneficiary ?? "—"}</span>
-              {isBeneficiary && <span className="sig-role-tag">You</span>}
-            </span>
-            <span className="sig-form-help" style={{ marginBottom: "0.5rem", display: "block" }}>
-              Delivery goes to this exact address and cannot be redirected. If this address cannot
-              receive OKB, the delivery will fail and the balance stays in the vault.
-            </span>
-            <div className="sig-drawer-actions">
-              <button
-                type="submit"
-                disabled={isActionSubmitting}
-                className="sig-btn sig-btn-claim sig-btn-sm"
-              >
-                Trigger Delivery
-              </button>
-            </div>
-          </div>
-        </form>
-      )}
-
       {isLegacy && activeAction === "claim" && (
         <form onSubmit={handleClaimSubmit} className="sig-vault-action-drawer">
           <div className="sig-drawer-header">
@@ -606,20 +567,16 @@ export function VaultCard({ vaultAddress, onRefreshNeeded, deliveryMode = "autom
           </button>
         )}
 
-        {!isLegacy && status === VaultStatus.Claimable && (
-          connectedAddress ? (
-            <button
-              type="button"
-              className="sig-btn sig-btn-claim sig-btn-sm"
-              disabled={isActionSubmitting || (vault.balance ?? BigInt(0)) <= BigInt(0)}
-              onClick={() => setActiveAction(activeAction === "claim" ? null : "claim")}
-              title="Trigger delivery of the full balance to the stored beneficiary. You pay only the gas; the recipient is fixed by the contract."
-            >
-              Trigger Delivery ({vault.balance !== undefined ? formatOkb(vault.balance) : "0 OKB"})
-            </button>
-          ) : (
-            <span className="sig-observer-note">Connect any wallet to trigger delivery to the beneficiary</span>
-          )
+        {!isLegacy && status === VaultStatus.Claimable && vault.delivery && (
+          <span className="sig-observer-note">
+            Delivered to the stored beneficiary ({vault.beneficiary ?? "—"}) — the delivery is complete and no further action is possible or needed.
+          </span>
+        )}
+
+        {!isLegacy && status === VaultStatus.Claimable && !vault.delivery && (
+          <span className="sig-observer-note">
+            Claimable — delivery of the full balance to the stored beneficiary is automatic and is handled by the keeper service. No action is needed from you, and the recipient is fixed by the contract and cannot be redirected.
+          </span>
         )}
 
         {!isOwner && !isBeneficiary && (isLegacy || status !== VaultStatus.Claimable) && (

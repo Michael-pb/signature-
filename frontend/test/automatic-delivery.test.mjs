@@ -7,8 +7,10 @@
  * 2. The legacy v1 ABI retains claim(recipient) and has no executeClaim().
  * 3. The contract hook triggers delivery with no recipient argument and
  *    keeps the legacy claim isolated to the legacy ABI.
- * 4. VaultCard offers delivery triggering to any connected wallet in v2
- *    mode (not beneficiary-gated) and keeps recipient selection legacy-only.
+ * 4. VaultCard offers NO manual delivery trigger in v2 mode: delivery is
+ *    automatic (keeper service). The card shows the lifecycle status,
+ *    including a Delivered state derived only from the vault's
+ *    InheritanceDelivered event, and keeps recipient selection legacy-only.
  * 5. The dashboard has the manual vault lookup and v1/v2 labeling, and the
  *    landing copy describes automatic delivery.
  */
@@ -82,19 +84,26 @@ test("Milestone 7.6E: automatic delivery frontend", async (t) => {
     assert.match(config, /getLegacyFactoryAddress/);
   });
 
-  await t.test("vault card: any connected wallet can trigger v2 delivery; recipient form is legacy-only", () => {
+  await t.test("vault card: no manual v2 delivery trigger; automatic-delivery status shown; recipient form is legacy-only", () => {
     const card = read("../app/components/vault-card.tsx");
-    assert.match(card, /Trigger Delivery/);
+    // The manual v2 trigger is gone from the UI entirely.
+    assert.equal(card.includes("Trigger Delivery"), false, "v2 card must not render a Trigger Delivery button");
+    assert.equal(card.includes("Connect any wallet to trigger delivery"), false);
+    assert.equal(card.includes("handleExecuteClaimSubmit"), false, "the v2 manual delivery handler must be removed");
+    // Claimable v2 vaults explain that delivery is automatic.
+    assert.match(card, /delivery of the full balance to the stored beneficiary is automatic/i);
+    assert.match(card, /keeper service/i);
     assert.match(card, /stored beneficiary/i);
-    assert.match(card, /you only pay the transaction gas/i);
+    // Delivered is a distinct state, gated on actual delivery evidence.
+    assert.match(card, /vault\.delivery/);
+    assert.match(card, /Delivered/);
+    const hook = read("../lib/hooks/use-vault-contract.ts");
+    assert.match(hook, /InheritanceDelivered/, "delivered state must derive from the InheritanceDelivered event");
+    assert.match(hook, /DELIVERY_SEARCH_MAX_BLOCKS/, "the delivery event search must be bounded");
     // The recipient input lives only inside the legacy-gated drawer.
     const legacyDrawerIdx = card.indexOf('isLegacy && activeAction === "claim"');
     const recipientIdx = card.indexOf("claimRecipient");
     assert.ok(legacyDrawerIdx > -1, "legacy claim drawer must be gated on isLegacy");
-    // The v2 trigger button must not be gated on isBeneficiary.
-    const v2Block = card.slice(card.indexOf('!isLegacy && status === VaultStatus.Claimable'));
-    assert.ok(v2Block.length > 0);
-    assert.equal(v2Block.slice(0, 400).includes("isBeneficiary &&"), false);
     assert.ok(recipientIdx > -1, "legacy recipient state remains for v1");
   });
 

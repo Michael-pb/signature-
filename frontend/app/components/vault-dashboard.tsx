@@ -117,7 +117,7 @@ export function VaultDashboard() {
               Vault Dashboard
             </h2>
             <p className="sig-section-subtitle">
-              Inspect your contingency vaults and check-ins. On automatic-delivery (v2) vaults, a Claimable balance goes straight to the stored beneficiary — anyone can trigger it, and the beneficiary never submits a transaction.
+              Inspect your contingency vaults and check-ins. On automatic-delivery (v2) vaults, a Claimable balance is delivered automatically to the stored beneficiary by the keeper service — the beneficiary never submits a transaction.
             </p>
           </div>
 

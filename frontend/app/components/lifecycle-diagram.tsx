@@ -75,7 +75,7 @@ const LIFECYCLE_STEPS: Step[] = [
       "Activated once the grace period expires without owner intervention. Delivery is then automatic: anyone may trigger it, and the contract sends the full balance directly to the stored beneficiary.",
     rules: [
       "Occurs only when block timestamp exceeds grace deadline.",
-      "A keeper service (or anyone) calls the permissionless executeClaim() — no recipient can be chosen or redirected.",
+      "The keeper service calls the permissionless executeClaim() — no recipient can be chosen or redirected.",
       "The contract always transfers the available balance to the stored beneficiary; the caller only pays gas.",
       "The beneficiary submits no transaction. If additional or forced OKB enters the vault later, it can be delivered the same way.",
     ],

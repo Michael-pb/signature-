@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import type { Address } from "viem";
+import { useEffect, useState } from "react";
+import type { AbiEvent, Address, PublicClient } from "viem";
 import { isAddress, parseEther } from "viem";
 import {
   useAccount,
   useBalance,
+  usePublicClient,
   useReadContract,
   useReadContracts,
   useWaitForTransactionReceipt,
@@ -28,6 +29,18 @@ export enum VaultStatus {
   Claimable = 2,
 }
 
+/**
+ * Evidence of a completed v2 delivery, decoded from the vault's own
+ * InheritanceDelivered event. A vault is "Delivered" ONLY when this event
+ * exists — never merely because it is Claimable with a zero balance.
+ */
+export interface VaultDelivery {
+  triggeredBy: Address;
+  beneficiary: Address;
+  amount: bigint;
+  blockNumber: bigint;
+}
+
 export interface VaultDetails {
   address: Address;
   owner?: Address;
@@ -40,6 +53,8 @@ export interface VaultDetails {
   graceDeadline?: bigint;
   status?: VaultStatus;
   balance?: bigint;
+  /** Set only when an InheritanceDelivered event was found for this vault. */
+  delivery?: VaultDelivery | null;
   isLoading: boolean;
   isError: boolean;
   refetch: () => void;
@@ -122,6 +137,94 @@ export function useOwnerVaults(
 }
 
 /**
+ * Bounded backward search for a vault's InheritanceDelivered event.
+ *
+ * The X Layer testnet RPC caps eth_getLogs at 100 blocks per call, so the
+ * search walks backwards from the chain head in 100-block chunks (three at
+ * a time) and stops at the first event found. The first search covers at
+ * most DELIVERY_SEARCH_MAX_BLOCKS behind the head — the same bound the
+ * keeper uses — and a per-vault coverage cache makes repeat views scan
+ * only blocks that are new since the previous search. A delivery is
+ * immutable once it happens, so a found event is cached as final.
+ */
+const DELIVERY_SEARCH_MAX_BLOCKS = BigInt(50_000);
+const DELIVERY_SEARCH_CHUNK = BigInt(100);
+
+const deliverySearchCache = new Map<
+  string,
+  { coveredFrom: bigint; coveredTo: bigint; delivery: VaultDelivery | null }
+>();
+
+async function searchDelivery(
+  publicClient: PublicClient,
+  vaultAddress: Address,
+): Promise<VaultDelivery | null> {
+  const key = vaultAddress.toLowerCase();
+  const cached = deliverySearchCache.get(key);
+  if (cached?.delivery) return cached.delivery;
+
+  const event = signatureVaultAbi.find(
+    (e) => e.type === "event" && e.name === "InheritanceDelivered",
+  ) as AbiEvent | undefined;
+  if (!event) return null;
+
+  const head = await publicClient.getBlockNumber();
+  let rangeFrom: bigint;
+  let rangeTo: bigint;
+  if (cached) {
+    if (head <= cached.coveredTo) return null;
+    rangeFrom = cached.coveredTo + BigInt(1);
+    rangeTo = head;
+  } else {
+    rangeFrom =
+      head > DELIVERY_SEARCH_MAX_BLOCKS ? head - DELIVERY_SEARCH_MAX_BLOCKS + BigInt(1) : BigInt(0);
+    rangeTo = head;
+  }
+
+  let delivery: VaultDelivery | null = null;
+  for (let end = rangeTo; end >= rangeFrom && !delivery; ) {
+    const batch: Array<[bigint, bigint]> = [];
+    for (let i = 0; i < 3 && end >= rangeFrom; i++) {
+      const start =
+        end - DELIVERY_SEARCH_CHUNK + BigInt(1) > rangeFrom
+          ? end - DELIVERY_SEARCH_CHUNK + BigInt(1)
+          : rangeFrom;
+      batch.push([start, end]);
+      end = start - BigInt(1);
+    }
+    const results = await Promise.all(
+      batch.map(([fromBlock, toBlock]) =>
+        publicClient.getLogs({ address: vaultAddress, event, fromBlock, toBlock }),
+      ),
+    );
+    for (const logs of results) {
+      if (logs.length > 0) {
+        const log = logs[logs.length - 1];
+        const args = log.args as unknown as {
+          triggeredBy: Address;
+          beneficiary: Address;
+          amount: bigint;
+        };
+        delivery = {
+          triggeredBy: args.triggeredBy,
+          beneficiary: args.beneficiary,
+          amount: args.amount,
+          blockNumber: log.blockNumber ?? BigInt(0),
+        };
+        break;
+      }
+    }
+  }
+
+  deliverySearchCache.set(key, {
+    coveredFrom: cached?.coveredFrom ?? rangeFrom,
+    coveredTo: rangeTo,
+    delivery,
+  });
+  return delivery;
+}
+
+/**
  * Hook to fetch on-chain details and balance for an individual SignatureVault.
  */
 export function useVaultDetails(vaultAddress?: Address): VaultDetails {
@@ -183,6 +286,29 @@ export function useVaultDetails(vaultAddress?: Address): VaultDetails {
   const status = data?.[8]?.result as VaultStatus | undefined;
   const balance = balanceData?.value;
 
+  // Delivered detection: only meaningful for a Claimable vault whose
+  // balance has reached zero. Runs the bounded event search above; the
+  // result stays null until an InheritanceDelivered event actually
+  // exists, so an empty-but-undelivered vault is never shown as delivered.
+  const publicClient = usePublicClient({ chainId: activeChainId });
+  const [delivery, setDelivery] = useState<VaultDelivery | null>(null);
+  useEffect(() => {
+    if (!publicClient || !isValid || !vaultAddress) return;
+    if (status !== VaultStatus.Claimable || balance === undefined || balance > BigInt(0)) return;
+    let cancelled = false;
+    searchDelivery(publicClient, vaultAddress)
+      .then((found) => {
+        if (!cancelled && found) setDelivery(found);
+      })
+      .catch(() => {
+        // RPC failure leaves delivery unknown (null); the vault keeps
+        // showing Claimable rather than a guessed state.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [publicClient, isValid, vaultAddress, status, balance]);
+
   return {
     address: vaultAddress as Address,
     owner,
@@ -195,6 +321,7 @@ export function useVaultDetails(vaultAddress?: Address): VaultDetails {
     graceDeadline,
     status,
     balance,
+    delivery,
     isLoading: isContractsLoading || isBalanceLoading,
     isError: isContractsError,
     refetch: refetchAll,
