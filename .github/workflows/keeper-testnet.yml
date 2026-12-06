@@ -1,6 +1,6 @@
 # SIGNATURE testnet keeper — one-shot GitHub Actions workflow.
-# Final design (2026-12-02, Olamide's direction): same-repo,
-# dispatch-only, repository secret + disposable testnet keeper key.
+# Final design (2026-12-06, approved): same-repo, scheduled + manual
+# dispatch, repository secret + disposable testnet keeper key.
 #
 # - Lives on main (GitHub only dispatches workflows that exist on the
 #   default branch). Checks out the reviewed keeper commit by SHA —
@@ -26,7 +26,17 @@
 #   checkpoint never persisted, so every dispatch cold-scanned from
 #   the floor. The explicit save step below runs under if: always()
 #   in the normal step sequence instead (Stage 1 fix, 2026-12-03).
-# - No schedule trigger. Adding one is a separate commit + approval.
+# - Schedule: every 15 minutes.
+#   GitHub's cron minimum is 5 minutes, but the binding constraint is
+#   the Free plan's 2,000 private-repo Actions minutes per month: a
+#   steady-state cycle takes ~4-7 minutes, so a 5-minute schedule
+#   would burn ~1,440+ minutes per day and die within ~2 days, while
+#   */15 (~480 min/day) covers the hackathon window and a 6-hour
+#   interval (~600 min/month) is the sustainable long-term setting.
+#   GitHub also warns that scheduled runs can be delayed under load;
+#   the concurrency group below keeps at most one run active and one
+#   pending, so a delayed schedule can never stack overlapping cycles.
+#   workflow_dispatch remains for diagnostics and manual recovery.
 # - All third-party actions are pinned to full commit SHAs (resolved
 #   from GitHub's API 2026-12-01; release noted in comments).
 
@@ -34,9 +44,12 @@ name: SIGNATURE testnet keeper (one-shot)
 
 # One cycle per run: discovery -> monitor -> deliver Claimable V2 vaults
 # on X Layer Testnet (1952) only. The keeper refuses chain 196 in code.
-# No schedule trigger in this file (dispatch-only). Pause: Actions tab
-# -> this workflow -> Disable workflow.
+# Runs unattended on the schedule below; workflow_dispatch is kept for
+# diagnostics and manual recovery. Pause: Actions tab -> this workflow
+# -> Disable workflow.
 on:
+  schedule:
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
