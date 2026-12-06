@@ -10,10 +10,13 @@ export function Footer() {
         <div className="sig-footer-top">
           <div className="sig-wordmark" style={{ fontSize: "1rem" }}>
             <span className="sig-wordmark-icon" style={{ width: 22, height: 22 }} aria-hidden="true">
-              <svg width="14" height="14" viewBox="0 0 18 18" fill="none">
-                <path d="M9 1.5L15.5 5.25V12.75L9 16.5L2.5 12.75V5.25L9 1.5Z" stroke="var(--sig-mint)" strokeWidth="1.5" />
-                <path d="M9 5.5V12.5M6 9H12" stroke="var(--sig-mint)" strokeWidth="1.5" strokeLinecap="round" />
-              </svg>
+              <img
+                src="/logo.svg"
+                alt=""
+                width={22}
+                height={22}
+                style={{ display: "block", borderRadius: 6 }}
+              />
             </span>
             <span className="sig-wordmark-text">Signature</span>
           </div>

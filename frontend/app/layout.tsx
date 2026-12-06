@@ -10,7 +10,8 @@ export const metadata: Metadata = {
   description:
     "Inactivity-based contingency vault on X Layer Testnet. A missed check-in is not proof of death.",
   icons: {
-    icon: "/favicon.ico",
+    icon: "/logo.svg",
+    shortcut: "/logo.svg",
   },
 };
 

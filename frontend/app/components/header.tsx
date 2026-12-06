@@ -93,20 +93,13 @@ export function Header() {
           <div className="sig-header-left">
             <a href="#overview" className="sig-wordmark" aria-label="SIGNATURE Home">
               <span className="sig-wordmark-icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                  <path
-                    d="M9 1.5L15.5 5.25V12.75L9 16.5L2.5 12.75V5.25L9 1.5Z"
-                    stroke="var(--sig-mint)"
-                    strokeWidth="1.5"
-                    fill="none"
-                  />
-                  <path
-                    d="M9 5.5V12.5M6 9H12"
-                    stroke="var(--sig-mint)"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
+                <img
+                  src="/logo.svg"
+                  alt=""
+                  width={30}
+                  height={30}
+                  style={{ display: "block", borderRadius: "var(--sig-radius-sm)" }}
+                />
               </span>
               <span className="sig-wordmark-text">Signature</span>
             </a>
